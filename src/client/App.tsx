@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { AuthGate } from "./components/AuthGate";
 import { Connectors } from "./pages/Connectors";
 import { Dashboard } from "./pages/Dashboard";
 import { Discoveries } from "./pages/Discoveries";
@@ -82,6 +83,7 @@ export function App() {
 
   return (
     <div className="min-h-dvh">
+      <AuthGate />
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-50 focus:rounded focus:bg-painel focus:px-3 focus:py-2">
         Pular para o conteúdo
       </a>

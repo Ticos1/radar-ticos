@@ -9,7 +9,10 @@ import { DAY_MS } from "../core/time";
 import { assignToClusters, signatureOf, tokenize, type ClusterProfile } from "./similarity";
 import { classifyTrendStage, DEFAULT_STAGE_THRESHOLDS } from "./stage";
 
-const MAX_UNASSIGNED_PER_RUN = 300;
+/** Items grouped per scan step (kept small for the 10 ms CPU limit of the free plan). */
+export const GROUP_BATCH = 50;
+/** Trends recomputed per scan step. */
+export const TRENDS_BATCH = 100;
 const MAX_PROFILE_TOKENS = 60;
 
 interface UnassignedRow {
@@ -40,15 +43,21 @@ function marketOf(country: string | null): "international" | "brazil" | "unknown
  * stage and Brazil comparison from the stored evidence.
  * Demo and real data are never mixed in the same group.
  */
-export async function groupDiscoveries(db: D1Database, now: string): Promise<{ assigned: number; created: number }> {
+export async function groupDiscoveries(
+  db: D1Database,
+  now: string,
+  limit = GROUP_BATCH,
+): Promise<{ assigned: number; created: number; more: boolean }> {
+  // Only independent evidence (analysis_allowed = 1) is grouped. YouTube API Data
+  // is never used to build Radar Ticos' derived analyses (III.E.4.h).
   const { results: pending } = await db
     .prepare(
       `SELECT id, title_original, description_original, category, country, is_demo FROM discoveries
-       WHERE trend_id IS NULL ORDER BY discovered_at, id LIMIT ?1`,
+       WHERE trend_id IS NULL AND analysis_allowed = 1 ORDER BY discovered_at, id LIMIT ?1`,
     )
-    .bind(MAX_UNASSIGNED_PER_RUN)
+    .bind(limit)
     .all<UnassignedRow>();
-  if (pending.length === 0) return { assigned: 0, created: 0 };
+  if (pending.length === 0) return { assigned: 0, created: 0, more: false };
 
   const { results: trendRows } = await db.prepare("SELECT id, category, keywords, is_demo FROM trends").all<TrendProfileRow>();
   const statements: D1PreparedStatement[] = [];
@@ -108,7 +117,7 @@ export async function groupDiscoveries(db: D1Database, now: string): Promise<{ a
     }
   }
   if (statements.length) await db.batch(statements);
-  return { assigned: pending.length, created };
+  return { assigned: pending.length, created, more: pending.length === limit };
 }
 
 interface TrendAggRow {
@@ -127,8 +136,18 @@ interface TrendAggRow {
   last_seen: string | null;
 }
 
-/** Recomputes stage, counts and Brazil status of all trends from stored evidence. */
-export async function recomputeTrends(db: D1Database, now: string): Promise<number> {
+/**
+ * Recomputes stage, counts and Brazil status of trends from stored independent
+ * evidence, one keyset page (by trend id) at a time. A trend left without
+ * independent evidence is reset to "individual" with zero counts (not deleted:
+ * its opportunity may carry the owner's workflow status).
+ */
+export async function recomputeTrends(
+  db: D1Database,
+  now: string,
+  page: { afterId?: string | null; limit?: number } = {},
+): Promise<{ processed: number; lastId: string | null; more: boolean }> {
+  const limit = page.limit ?? TRENDS_BATCH;
   const recentSince = new Date(Date.parse(now) - DEFAULT_STAGE_THRESHOLDS.recentWindowDays * DAY_MS).toISOString();
   const { results } = await db
     .prepare(
@@ -142,10 +161,11 @@ export async function recomputeTrends(db: D1Database, now: string): Promise<numb
               SUM(CASE WHEN d.country = 'BR' THEN 1 ELSE 0 END) AS br,
               SUM(CASE WHEN d.country = 'BR' AND d.published_at >= ?1 THEN 1 ELSE 0 END) AS br_recent,
               MIN(d.discovered_at) AS first_seen, MAX(d.discovered_at) AS last_seen
-       FROM trends t JOIN discoveries d ON d.trend_id = t.id
-       GROUP BY t.id`,
+       FROM trends t LEFT JOIN discoveries d ON d.trend_id = t.id AND d.analysis_allowed = 1
+       WHERE t.id > ?2
+       GROUP BY t.id ORDER BY t.id LIMIT ?3`,
     )
-    .bind(recentSince)
+    .bind(recentSince, page.afterId ?? "", limit)
     .all<TrendAggRow>();
   const coverage = await getSetting<Record<string, string>>(db, "coverage", {});
   const statements: D1PreparedStatement[] = [];
@@ -190,7 +210,28 @@ export async function recomputeTrends(db: D1Database, now: string): Promise<numb
     );
   }
   if (statements.length) await db.batch(statements);
-  return results.length;
+  return { processed: results.length, lastId: results.at(-1)?.id ?? page.afterId ?? null, more: results.length === limit };
+}
+
+/** Runs the whole analysis (group → trends → score) synchronously, page by page. Used by small admin actions and tests. */
+export async function runFullAnalysis(
+  db: D1Database,
+  now: string,
+  score: (db: D1Database, now: string, page: { afterId?: string | null }) => Promise<{ lastId: string | null; more: boolean }>,
+): Promise<void> {
+  for (let i = 0; i < 1000; i++) if (!(await groupDiscoveries(db, now)).more) break;
+  let after: string | null = null;
+  for (let i = 0; i < 1000; i++) {
+    const r = await recomputeTrends(db, now, { afterId: after });
+    after = r.lastId;
+    if (!r.more) break;
+  }
+  after = null;
+  for (let i = 0; i < 1000; i++) {
+    const r = await score(db, now, { afterId: after });
+    after = r.lastId;
+    if (!r.more) break;
+  }
 }
 
 export interface TrendRow {

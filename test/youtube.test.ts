@@ -1,6 +1,7 @@
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
 import { ScanLogger } from "../src/modules/core/logger";
+import type { CollectContext, CollectResult } from "../src/modules/sources/connector";
 import { createYouTubeConnector, videoToDiscovery, youtubeLimits } from "../src/modules/youtube/connector";
 import { DEFAULT_YOUTUBE_QUERIES, planQueries } from "../src/modules/youtube/queries";
 import { fakeFetch, jsonResponse, testEnv, resetDb } from "./helpers";
@@ -16,6 +17,19 @@ function video(id: string, stats: Record<string, string> | undefined) {
     statistics: stats,
     status: { license: "creativeCommon" },
   };
+}
+
+/** Runs every step of the connector (as the scan engine would, one per invocation). */
+async function collectAll(ctx: Omit<CollectContext, "cursor" | "runStartedAt">): Promise<CollectResult[]> {
+  const out: CollectResult[] = [];
+  let cursor: unknown = null;
+  for (let i = 0; i < 20; i++) {
+    const r = await createYouTubeConnector().collect({ ...ctx, cursor, runStartedAt: ctx.now.toISOString() });
+    out.push(r);
+    if (r.nextCursor === null) break;
+    cursor = r.nextCursor;
+  }
+  return out;
 }
 
 describe("YouTube connector", () => {
@@ -54,7 +68,7 @@ describe("YouTube connector", () => {
       const ids = url.searchParams.get("id")!.split(",");
       return jsonResponse({ items: ids.map((id) => video(id, id === "aaaaaaaaaa1" ? { viewCount: "500", likeCount: "20" } : undefined)) });
     });
-    const res = await createYouTubeConnector().collect({
+    const steps = await collectAll({
       env: testEnv({ YOUTUBE_API_KEY: "SECRET-KEY", YOUTUBE_SEARCH_PER_RUN: "3" }),
       db: env.DB,
       now: NOW,
@@ -65,27 +79,30 @@ describe("YouTube connector", () => {
     const searches = fetcher.calls.filter((u) => u.pathname.endsWith("/search"));
     expect(searches).toHaveLength(3);
     expect(searches[0]!.searchParams.get("part")).toBe("id");
-    expect(res.items).toHaveLength(2); // duplicates across queries collapse
-    expect(res.items.find((i) => i.externalId === "bbbbbbbbbb2")!.metrics).toBeNull();
-    expect(res.coverage).toHaveLength(3);
-    expect(JSON.stringify(res)).not.toContain("SECRET-KEY");
+    // Small steps: at most 2 search.list per invocation.
+    expect(steps[0]!.requestsMade).toBeLessThanOrEqual(3);
+    const items = new Map(steps.flatMap((s) => s.items).map((i) => [i.externalId, i]));
+    expect(items.size).toBe(2); // duplicates across queries collapse in storage (dedup by URL)
+    expect(items.get("bbbbbbbbbb2")!.metrics).toBeNull();
+    expect(steps.flatMap((s) => s.coverage)).toHaveLength(3);
+    expect(JSON.stringify(steps)).not.toContain("SECRET-KEY");
   });
 
   it("stops at the daily budget and marks the result as truncated", async () => {
     const fetcher = fakeFetch((url) => (url.pathname.endsWith("/search") ? jsonResponse({ items: [] }) : jsonResponse({ items: [] })));
     const ctx = { db: env.DB, now: NOW, logger: new ScanLogger(), fetcher, maxRequests: 50 };
     const e = testEnv({ YOUTUBE_API_KEY: "k", YOUTUBE_SEARCH_DAILY_BUDGET: "4", YOUTUBE_SEARCH_PER_RUN: "3" });
-    await createYouTubeConnector().collect({ ...ctx, env: e });
-    const second = await createYouTubeConnector().collect({ ...ctx, env: e });
+    await collectAll({ ...ctx, env: e });
+    const second = await collectAll({ ...ctx, env: e });
     expect(fetcher.calls.filter((u) => u.pathname.endsWith("/search"))).toHaveLength(4);
-    expect(second.truncated).toBe(true);
-    expect(second.warnings.join(" ")).toMatch(/Orçamento diário/);
+    expect(second.some((s) => s.truncated)).toBe(true);
+    expect(second.flatMap((s) => s.warnings).join(" ")).toMatch(/Orçamento diário/);
   });
 
   it("does not retry quota errors, stops the run, and redacts the key from errors", async () => {
     const fetcher = fakeFetch(() => jsonResponse({ error: { errors: [{ reason: "quotaExceeded" }] }, key: "SECRET-KEY" }, 403));
     const err = await createYouTubeConnector()
-      .collect({ env: testEnv({ YOUTUBE_API_KEY: "SECRET-KEY" }), db: env.DB, now: NOW, logger: new ScanLogger(), fetcher, maxRequests: 16 })
+      .collect({ env: testEnv({ YOUTUBE_API_KEY: "SECRET-KEY" }), db: env.DB, now: NOW, logger: new ScanLogger(), fetcher, maxRequests: 16, cursor: null, runStartedAt: NOW.toISOString() })
       .catch((e: Error) => e);
     expect(fetcher.calls).toHaveLength(1); // no retry, no further queries
     expect(String(err)).toMatch(/quotaExceeded/);
@@ -102,6 +119,8 @@ describe("YouTube connector", () => {
         logger: new ScanLogger(),
         fetcher,
         maxRequests: 16,
+        cursor: null,
+        runStartedAt: NOW.toISOString(),
       }),
     ).rejects.toThrow(/falharam/);
   });

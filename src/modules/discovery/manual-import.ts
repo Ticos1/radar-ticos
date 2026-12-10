@@ -110,7 +110,8 @@ export function parseManualImport(body: unknown, now: string): DiscoveryInput {
     sourceId: "manual",
     platform: link.platform,
     externalId: link.externalId,
-    url: req.url!.trim(),
+    // Absolute, protocol-bearing URL for display; normalizedUrl stays the dedup key.
+    url: link.url,
     normalizedUrl: link.normalizedUrl,
     title,
     description,
@@ -127,6 +128,10 @@ export function parseManualImport(body: unknown, now: string): DiscoveryInput {
     evidence,
     ingestMethod: "manual",
     isDemo: false,
+    // Human observation: independent evidence, usable by Radar Ticos' own analyses.
+    analysisAllowed: true,
+    dataPolicy: null,
+    apiDataClass: null,
     metrics,
     metricsObservedAt: observedAt ?? now,
   };

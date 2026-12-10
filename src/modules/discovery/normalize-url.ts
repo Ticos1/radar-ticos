@@ -2,6 +2,11 @@ import type { Platform } from "../../shared/domain";
 
 export interface NormalizedLink {
   platform: Platform;
+  /**
+   * The URL as given, made absolute and valid for display/links (always http/https).
+   * e.g. "youtube.com/shorts/123" → "https://youtube.com/shorts/123".
+   */
+  url: string;
   /** Canonical URL used for deduplication. */
   normalizedUrl: string;
   /** Platform-native id when it can be derived from the URL alone (no network calls). */
@@ -49,18 +54,58 @@ function stripHostPrefix(host: string): string {
  * we never call third-party endpoints just to resolve them.
  */
 export function normalizeUrl(raw: string): NormalizedLink {
+  const url = parseHttpUrl(raw);
+  const result = normalizeParsed(url);
+  return { ...result, url: url.href };
+}
+
+const MAX_URL_LENGTH = 2048;
+const SCHEME_RE = /^([a-z][a-z0-9+.-]*):(.*)$/i;
+const IPV4_RE = /^\d{1,3}(\.\d{1,3}){3}$/;
+
+/**
+ * Parses user input into an absolute http(s) URL. Input without protocol gets
+ * "https://". Any other protocol (javascript:, data:, ftp:, file: …), embedded
+ * credentials, whitespace and hosts that are not public-looking names are rejected
+ * with a clear message.
+ */
+export function parseHttpUrl(raw: string): URL {
+  if (typeof raw !== "string") throw new InvalidUrlError("URL inválida.");
   const input = raw.trim();
+  if (input === "") throw new InvalidUrlError("Informe a URL do conteúdo.");
+  if (input.length > MAX_URL_LENGTH) throw new InvalidUrlError(`URL muito longa (máximo ${MAX_URL_LENGTH} caracteres).`);
+  if (/[\s\u0000-\u001f\u007f]/.test(input)) throw new InvalidUrlError("A URL não pode conter espaços ou caracteres de controle.");
+
+  const scheme = SCHEME_RE.exec(input);
+  // "exemplo.com:8080/x" is a host with port, not a scheme.
+  const hasScheme = scheme !== null && !/^\d/.test(scheme[2] ?? "");
+  if (hasScheme) {
+    const proto = scheme![1]!.toLowerCase();
+    if (proto !== "http" && proto !== "https") {
+      throw new InvalidUrlError(`Protocolo “${proto}:” não permitido. Use apenas links http:// ou https://.`);
+    }
+  }
   let url: URL;
   try {
-    url = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(input) ? input : `https://${input}`);
+    url = new URL(hasScheme ? input : `https://${input}`);
   } catch {
-    throw new InvalidUrlError("URL inválida");
+    throw new InvalidUrlError("URL malformada. Exemplo válido: https://www.youtube.com/watch?v=…");
   }
   if (url.protocol !== "https:" && url.protocol !== "http:") {
-    throw new InvalidUrlError("Apenas URLs http(s) são aceitas");
+    throw new InvalidUrlError("Use apenas links http:// ou https://.");
   }
-  if (!url.hostname.includes(".")) throw new InvalidUrlError("URL inválida");
+  if (url.username || url.password) throw new InvalidUrlError("URLs com usuário ou senha embutidos não são aceitas.");
+  const host = url.hostname.toLowerCase();
+  const labels = host.split(".");
+  const tld = labels[labels.length - 1] ?? "";
+  const looksLikeDomain = labels.length >= 2 && labels.every((l) => l.length > 0) && /^[a-z\u00a1-\uffff-]{2,}$|^xn--[a-z0-9-]+$/.test(tld);
+  if (!looksLikeDomain && !IPV4_RE.test(host)) {
+    throw new InvalidUrlError("Domínio inválido na URL. Exemplo válido: https://www.tiktok.com/@perfil/video/…");
+  }
+  return url;
+}
 
+function normalizeParsed(url: URL): Omit<NormalizedLink, "url"> {
   const host = stripHostPrefix(url.hostname);
   const segments = url.pathname.split("/").filter(Boolean);
 

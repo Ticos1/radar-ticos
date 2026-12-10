@@ -31,7 +31,7 @@ export function Settings({ demo, onDemoChange }: { demo: boolean; onDemoChange: 
       await api("/api/settings/scoring-weights", { method: "PUT", body: JSON.stringify(body) });
       setDraft({});
       await w.reload();
-      setSaved("Pesos salvos. As oportunidades serão recalculadas.");
+      setSaved("Pesos salvos. As oportunidades serão recalculadas na próxima pesquisa.");
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     }
@@ -56,7 +56,7 @@ export function Settings({ demo, onDemoChange }: { demo: boolean; onDemoChange: 
       </div>
       <Panel title="Acesso de administrador">
         <p className="text-sm text-nevoa">
-          Importar links, executar pesquisas e alterar ajustes exigem o token configurado no Worker (secret ADMIN_TOKEN). Ele fica salvo apenas neste navegador.
+          Todo o painel exige autenticação no servidor: Cloudflare Access (recomendado) ou o token do secret ADMIN_TOKEN. O token fica apenas nesta aba (sessionStorage) e é apagado ao fechá-la; nunca é gravado de forma permanente no navegador.
         </p>
         <div className="mt-3 flex gap-2">
           <input
@@ -70,7 +70,7 @@ export function Settings({ demo, onDemoChange }: { demo: boolean; onDemoChange: 
           <Button
             onClick={() => {
               adminToken.set(token.trim());
-              setSaved(token.trim() ? "Token salvo neste navegador." : "Token removido.");
+              setSaved(token.trim() ? "Token guardado nesta aba até ela ser fechada." : "Token removido.");
             }}
           >
             Salvar token

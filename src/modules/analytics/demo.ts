@@ -43,6 +43,9 @@ export async function seedDemoData(db: D1Database, now: Date): Promise<number> {
       evidence: ["DADO DE DEMONSTRAÇÃO."],
       ingestMethod: "demo",
       isDemo: true,
+      analysisAllowed: true,
+      dataPolicy: null,
+      apiDataClass: null,
       metrics: views === null ? null : { views, likes: null, comments: null, shares: null, saves: null },
       metricsObservedAt: nowIso,
     };

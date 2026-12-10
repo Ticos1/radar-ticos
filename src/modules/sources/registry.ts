@@ -10,14 +10,10 @@ import { createYouTubeConnector, youtubeLimits } from "../youtube/connector";
 import { usageToday } from "./usage";
 import type { SourceConnector } from "./connector";
 
-export interface RegistryOptions {
-  youtubeRefreshIds?: string[];
-}
-
-/** All automated/planned connectors. "manual" import is not a connector. */
-export function buildConnectors(opts: RegistryOptions = {}): SourceConnector[] {
+/** All automated/planned connectors, in execution order. "manual" import is not a connector. */
+export function buildConnectors(): SourceConnector[] {
   return [
-    createYouTubeConnector({ refreshIds: opts.youtubeRefreshIds ?? [] }),
+    createYouTubeConnector(),
     tiktokConnector,
     redditConnector,
     itchConnector,

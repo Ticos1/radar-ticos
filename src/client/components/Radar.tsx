@@ -1,5 +1,6 @@
 import type { DiscoveryDto } from "../../shared/api";
 import { MARKETS } from "../../shared/domain";
+import { safeHref } from "../format";
 
 const SIZE = 340;
 const C = SIZE / 2;
@@ -20,7 +21,8 @@ function hash(s: string): number {
 export function Radar({ discoveries }: { discoveries: DiscoveryDto[] }) {
   const sector = 360 / MARKETS.length;
   const now = Date.now();
-  const placed = discoveries.filter((d) => d.country);
+  // Independent evidence only: YouTube API Data is never plotted in Radar Ticos' own views.
+  const placed = discoveries.filter((d) => d.country && d.analysisAllowed);
   const unplaced = discoveries.length - placed.length;
 
   const point = (angleDeg: number, r: number) => {
@@ -70,7 +72,7 @@ export function Radar({ discoveries }: { discoveries: DiscoveryDto[] }) {
           const [x, y] = point(angle, r);
           const color = d.isDemo ? "#f2c14e" : d.country === "BR" ? "#a07cff" : "#3fe3ee";
           return (
-            <a key={d.id} href={d.url} target="_blank" rel="noreferrer noopener">
+            <a key={d.id} href={safeHref(d.url)} target="_blank" rel="noreferrer noopener">
               <title>{`${d.isDemo ? "[Demonstração] " : ""}${d.title} — ${Math.round(age)} dia(s)`}</title>
               {age < 3 && <circle cx={x} cy={y} r={3} fill="none" stroke={color} className="blip-ping" />}
               <circle cx={x} cy={y} r={3.5} fill={color} />

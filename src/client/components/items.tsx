@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { DiscoveryDto, OpportunityDto, TrendDto } from "../../shared/api";
 import { BRAZIL_STATUS_LABELS } from "../../shared/domain";
-import { categoryLabel, date, marketFlag, metric, PLATFORM_LABELS, relative } from "../format";
+import { categoryLabel, date, marketFlag, metric, PLATFORM_LABELS, relative, safeHref } from "../format";
 import { BrazilBadge, DemoBadge, ScoreDial, StageBadge } from "./ui";
 
 export function DiscoveryRow({ d, detailed = false }: { d: DiscoveryDto; detailed?: boolean }) {
@@ -12,11 +12,19 @@ export function DiscoveryRow({ d, detailed = false }: { d: DiscoveryDto; detaile
           {marketFlag(d.country)}
         </span>
         <div className="min-w-0 flex-1">
-          <a href={d.url} target="_blank" rel="noreferrer noopener" className="font-bold leading-snug text-texto hover:text-ciano">
+          <a href={safeHref(d.url)} target="_blank" rel="noreferrer noopener" className="font-bold leading-snug text-texto hover:text-ciano">
             {d.title}
           </a>
           <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-nevoa">
             {d.isDemo && <DemoBadge />}
+            {d.dataPolicy && (
+              <span
+                className="rounded border border-linha px-1.5 py-0.5 text-[11px] uppercase tracking-wide"
+                title={`Dado original da YouTube Data API, exibido como recebido. Não entra na pontuação nem nas tendências do Radar Ticos. Atualizado ${d.apiRefreshedAt ? relative(d.apiRefreshedAt) : "—"}; excluído automaticamente se não for atualizado em 30 dias.`}
+              >
+                Dado original do YouTube
+              </span>
+            )}
             <span>{PLATFORM_LABELS[d.platform] ?? d.platform}</span>
             <span>{categoryLabel(d.category)}</span>
             {d.authorName && <span>{d.authorName}</span>}
@@ -26,7 +34,7 @@ export function DiscoveryRow({ d, detailed = false }: { d: DiscoveryDto; detaile
           {d.metrics ? (
             <p className="mt-1 text-xs text-nevoa">
               <span className="text-texto">{metric(d.metrics.views)}</span> visualizações, {metric(d.metrics.likes)} curtidas, {metric(d.metrics.comments)} comentários
-              <span className="ml-1">(medido {relative(d.metricsUpdatedAt)})</span>
+              <span className="ml-1">(medido {relative(d.dataPolicy ? (d.apiRefreshedAt ?? d.metricsUpdatedAt) : d.metricsUpdatedAt)}{d.dataPolicy ? ", fonte: YouTube" : ""})</span>
             </p>
           ) : (
             <p className="mt-1 text-xs italic text-nevoa">Métricas indisponíveis</p>

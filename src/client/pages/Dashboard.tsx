@@ -7,6 +7,7 @@ import { categoryLabel, dateTime, marketLabel, relative } from "../format";
 import { useApi } from "../useApi";
 
 const SCAN_STATUS: Record<string, { label: string; tone: string }> = {
+  queued: { label: "Na fila", tone: "text-ciano" },
   running: { label: "Em execução", tone: "text-ciano" },
   success: { label: "Concluída", tone: "text-ciano" },
   partial: { label: "Parcial", tone: "text-demo" },
@@ -15,9 +16,19 @@ const SCAN_STATUS: Record<string, { label: string; tone: string }> = {
   incomplete: { label: "Incompleta", tone: "text-alerta" },
 };
 
+export const PHASE_LABELS: Record<string, string> = {
+  retention: "limpeza de retenção",
+  collect: "coleta",
+  group: "agrupamento",
+  trends: "recálculo de grupos",
+  score: "pontuação",
+  finalize: "finalização",
+  done: "concluída",
+};
+
 export function Dashboard({ demo }: { demo: boolean }) {
   const { data, error, loading } = useApi<DashboardDto>(`/api/dashboard${demo ? "?demo=1" : ""}`);
-  const radar = useApi<DiscoveryDto[]>(`/api/discoveries?limit=120${demo ? "&demo=1" : ""}`);
+  const radar = useApi<DiscoveryDto[]>(`/api/discoveries?limit=120&independent=1${demo ? "&demo=1" : ""}`);
   if (error) return <ErrorNote message={`Não foi possível carregar o painel: ${error}`} />;
   if (!data) return <p className="text-nevoa">{loading ? "Carregando sinais…" : ""}</p>;
 
@@ -34,10 +45,10 @@ export function Dashboard({ demo }: { demo: boolean }) {
         <p className="mt-2 max-w-prose text-nevoa">
           {isEmpty
             ? "Nenhuma descoberta registrada ainda. Importe um link ou configure o YouTube para começar a pesquisa diária."
-            : `${data.totals.discoveries} descobertas, ${data.totals.trends} formatos em observação e ${data.totals.opportunities} oportunidades pontuadas.`}
+            : `${data.totals.independentDiscoveries} descobertas analisáveis, ${data.totals.trends} formatos em observação e ${data.totals.opportunities} oportunidades pontuadas.${data.totals.youtubeOriginal ? ` Mais ${data.totals.youtubeOriginal} itens exibidos como dado original do YouTube (fora da análise).` : ""}`}
         </p>
         <div className="mt-4">
-          <Radar discoveries={radar.data ?? data.recentDiscoveries} />
+          <Radar discoveries={radar.data ?? []} />
         </div>
         {isEmpty && (
           <div className="mt-4 flex flex-wrap gap-3">
@@ -53,6 +64,12 @@ export function Dashboard({ demo }: { demo: boolean }) {
 
       <div className="grid content-start gap-5 lg:col-span-7">
         <Panel title="Última pesquisa" action={<a href="#/pesquisas" className="text-sm text-ultra hover:text-ciano">Histórico</a>}>
+          {data.activeScan && (
+            <p className="mb-2 text-sm text-ciano" role="status">
+              Pesquisa em andamento: etapa “{PHASE_LABELS[data.activeScan.phase] ?? data.activeScan.phase}”, {data.activeScan.stepCount} etapas concluídas.{" "}
+              <a href="#/pesquisas" className="underline">Acompanhar</a>
+            </p>
+          )}
           {scan && status ? (
             <div className="text-sm">
               <p>

@@ -74,7 +74,12 @@ export const BRAZIL_STATUS_LABELS: Record<BrazilStatus, string> = {
   insufficient_data: "Dados insuficientes",
 };
 
-export type ScanStatus = "running" | "success" | "partial" | "failed" | "no_sources" | "incomplete";
+export type ScanStatus = "queued" | "running" | "success" | "partial" | "failed" | "no_sources" | "incomplete";
+export const SCAN_PHASES = ["retention", "collect", "group", "trends", "score", "finalize", "done"] as const;
+export type ScanPhase = (typeof SCAN_PHASES)[number];
+
+/** Data governed by the YouTube API Services Developer Policies (III.E.4). */
+export const YOUTUBE_DATA_POLICY = "youtube_api_services";
 export type ScanTrigger = "cron" | "manual";
 
 export function isCategory(v: unknown): v is Category {

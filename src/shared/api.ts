@@ -6,6 +6,7 @@ import type {
   ConnectorState,
   Country,
   Platform,
+  ScanPhase,
   ScanStatus,
   ScanTrigger,
   SourceId,
@@ -44,6 +45,15 @@ export interface DiscoveryDto {
   ingestMethod: "api" | "manual" | "demo";
   trendId: string | null;
   isDemo: boolean;
+  /**
+   * false → original third-party data (e.g. YouTube API Data): it may be displayed,
+   * but it never feeds Radar Ticos' own analyses (grouping, stages, Brazil gap, score).
+   */
+  analysisAllowed: boolean;
+  /** Policy governing the API data of this row, e.g. "youtube_api_services". null = independent data. */
+  dataPolicy: string | null;
+  /** When the API data was last fetched from the provider (UTC). */
+  apiRefreshedAt: string | null;
 }
 
 export interface TrendDto {
@@ -114,6 +124,11 @@ export interface ScanRunDto {
   id: string;
   trigger: ScanTrigger;
   status: ScanStatus;
+  phase: ScanPhase;
+  stepCount: number;
+  heartbeatAt: string | null;
+  lastStepMs: number | null;
+  retentionDeleted: number;
   startedAt: string;
   finishedAt: string | null;
   sourcesAttempted: number;
@@ -137,13 +152,24 @@ export interface DistributionEntry {
 export interface DashboardDto {
   generatedAt: string;
   includesDemo: boolean;
-  totals: { discoveries: number; trends: number; opportunities: number; demoDiscoveries: number };
+  totals: {
+    discoveries: number;
+    /** Discoveries usable by Radar Ticos' own analyses (independent evidence). */
+    independentDiscoveries: number;
+    /** Original YouTube API rows (display only). */
+    youtubeOriginal: number;
+    trends: number;
+    opportunities: number;
+    demoDiscoveries: number;
+  };
   recentDiscoveries: DiscoveryDto[];
   featuredTrends: TrendDto[];
   opportunities: OpportunityDto[];
+  /** Distributions are computed from independent evidence only. */
   byCountry: DistributionEntry[];
   byCategory: DistributionEntry[];
   lastScan: ScanRunDto | null;
+  activeScan: ScanRunDto | null;
   connectors: ConnectorStatusDto[];
 }
 
@@ -180,4 +206,11 @@ export interface ScoringWeights {
 export interface ApiError {
   error: string;
   details?: unknown;
+  /** Present on 401/503: how to authenticate. */
+  auth?: { accessConfigured: boolean; tokenConfigured: boolean };
+}
+
+export interface EnqueueScanResponse {
+  run: ScanRunDto;
+  created: boolean;
 }

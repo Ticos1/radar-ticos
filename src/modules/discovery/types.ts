@@ -22,6 +22,16 @@ export interface DiscoveryInput {
   evidence: string[];
   ingestMethod: "api" | "manual" | "demo";
   isDemo: boolean;
+  /**
+   * Whether this evidence may feed Radar Ticos' own derived analyses (grouping,
+   * stages, Brazil gap, opportunity score). Must be false for data whose terms forbid
+   * derived metrics, e.g. YouTube API Data (Developer Policies III.E.4.h).
+   */
+  analysisAllowed: boolean;
+  /** Policy governing the API data (e.g. "youtube_api_services"); null = independent data. */
+  dataPolicy: string | null;
+  /** "non_authorized" (API key) / "authorized" (OAuth user data) / null (not API data). */
+  apiDataClass: "non_authorized" | "authorized" | null;
   /** Public metrics observed now. null fields = unavailable (never coerced to 0). */
   metrics: MetricValues | null;
   /** When the metrics were observed (defaults to ingestion time). */

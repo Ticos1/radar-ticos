@@ -16,8 +16,16 @@ export interface CollectContext {
   now: Date;
   logger: ScanLogger;
   fetcher: typeof fetch;
-  /** Hard ceiling for this connector's external requests in this run. */
+  /** Hard ceiling for this connector's external requests in this step. */
   maxRequests: number;
+  /**
+   * Opaque, JSON-serializable position returned by the previous step of this
+   * connector in the same scan (null on the first step). Persisted in D1, so an
+   * interrupted scan resumes where it stopped.
+   */
+  cursor: unknown;
+  /** Start of the scan run (UTC ISO): keeps per-run plans stable across steps. */
+  runStartedAt: string;
 }
 
 export interface CollectResult {
@@ -28,12 +36,21 @@ export interface CollectResult {
   /** market:category combinations that were actually searched (e.g. "BR:fan_games"). */
   coverage: string[];
   requestsMade: number;
+  /** Cursor for the next step of this connector, or null when the connector is done for this run. */
+  nextCursor: unknown;
+  /**
+   * External ids (of this connector's platform) whose stored API data must be
+   * deleted, e.g. videos the provider no longer returns (deleted/private).
+   */
+  removeExternalIds?: string[];
 }
 
 /**
  * Contract every data source implements, so sources can be replaced
- * independently. Connectors never write to the database themselves (except
- * quota accounting): they return normalized items and the scheduler persists them.
+ * independently. Connectors never write discoveries themselves (only quota
+ * accounting): they return normalized items and the scheduler persists them.
+ * collect() performs ONE bounded step and returns `nextCursor` to continue, so the
+ * work of a scan is split across invocations (Workers Free: 10 ms CPU each).
  */
 export interface SourceConnector {
   readonly id: SourceId;

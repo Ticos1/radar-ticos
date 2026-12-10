@@ -10,14 +10,20 @@ Cada **grupo de conteúdos semelhantes** (tabela `trends`) gera uma oportunidade
 
 | Fator | Peso | Cálculo (valor 0–1) | Quando fica “sem dados” |
 | --- | --- | --- | --- |
-| Crescimento observado | 25% | Maior ganho de visualizações/dia entre a 1ª e a última medição de um item, em escala log: `log10(1 + views/dia) / 5` (100 mil/dia = 1,0) | Menos de 2 medições com 12 h de intervalo, ou visualizações indisponíveis |
+| Crescimento observado | 25% | Maior ganho de visualizações/dia entre a 1ª e a última medição **independente** de um item (observações manuais), em escala log: `log10(1 + views/dia) / 5` (100 mil/dia = 1,0). Medições da API do YouTube são ignoradas | Menos de 2 medições independentes com 12 h de intervalo, ou visualizações indisponíveis |
 | Recência | 20% | `0,5 ^ (idade em dias / 14)` da publicação mais recente do grupo | Nenhuma data de publicação conhecida |
 | Relevância Pokémon | 20% | Média: título menciona Pokémon (pokemon, ポケモン, 포켓몬, pikachu, nuzlocke…) = 1; só a descrição = 0,6; Palworld = 0,2; nenhuma = 0 | Grupo vazio |
 | Originalidade | 15% | `1 / (1 + (criadores − 1) / 3)`: 1 criador = 1,0; 4 = 0,5; 10 = 0,25 | Grupo vazio |
 | Lacuna no Brasil | 15% | Pouco explorado = 1,0; Emergente no Brasil = 0,7; Já explorado = 0,2 | “Dados insuficientes” |
 | Viabilidade de adaptação | 5% | Avaliação manual (0–1) via `PATCH /api/opportunities/:id` `{ "adaptationFeasibility": 0.8 }` | Até alguém avaliar |
 
-Os pesos ficam em `settings.scoring_weights` e podem ser alterados na tela **Ajustes** ou via `PUT /api/settings/scoring-weights` (todos os fatores, valores entre 0 e 1, soma = 1). As oportunidades são recalculadas em seguida.
+Os pesos ficam em `settings.scoring_weights` e podem ser alterados na tela **Ajustes** ou via `PUT /api/settings/scoring-weights` (todos os fatores, valores entre 0 e 1, soma = 1). As oportunidades são recalculadas na próxima pesquisa (etapa de pontuação, em lotes de 50 grupos).
+
+## Somente evidências independentes (política do YouTube)
+
+Desde o hardening pré-deploy, a pontuação, os grupos, os estágios e a comparação com o Brasil usam **apenas evidências independentes**: importações manuais (observações do Ticos) e, no futuro, fontes cujos termos permitam análise. **Dados da YouTube Data API não alimentam nenhum fator** — nem velocidade de visualizações, nem engajamento, nem rankings derivados — porque a política do YouTube API Services (III.E.4.h) proíbe criar métricas derivadas a partir deles. Eles aparecem no painel apenas como “Dado original do YouTube”. Detalhes em [DATA-SOURCES.md](DATA-SOURCES.md#política-do-youtube-api-services-classificação-e-separação-dos-dados).
+
+Os **pesos não foram alterados**: os fatores já eram genéricos; o que mudou foi a origem permitida dos dados. Consequência prática: sem fonte independente para o Brasil, a comparação com o Brasil fica “Dados insuficientes”; somada à falta de crescimento (sem 2 observações manuais) e de viabilidade (sem avaliação), a cobertura cai para 55% e a pontuação aparece como “Dados insuficientes” — o que é honesto, em vez de usar dados não permitidos.
 
 ## Fórmula
 
@@ -65,5 +71,6 @@ Criadores sem identificação não contam (evita inflar). Vários vídeos do mes
 ## Limitações conhecidas
 
 - As heurísticas (originalidade, similaridade) são aproximações documentadas, não verdades. Revisão humana é esperada.
-- Crescimento só aparece a partir do segundo dia de coleta do mesmo item.
-- Categoria de itens do YouTube vem da consulta que os encontrou.
+- Crescimento só aparece a partir da segunda observação independente do mesmo item (12 h de intervalo).
+- Itens do YouTube não são pontuados nem agrupados (dado original apenas).
+- Um grupo que perdeu todas as evidências independentes volta a “Descoberta individual” com contagem zero e não é pontuado (não é apagado, para preservar o status do fluxo).

@@ -41,3 +41,14 @@ export const PLATFORM_LABELS: Record<string, string> = {
   google_trends: "Google Trends",
   other: "Outro site",
 };
+
+/** Only http(s) links are rendered as clickable (defence in depth against javascript: URLs). */
+export function safeHref(url: string | null | undefined): string | undefined {
+  if (!url) return undefined;
+  try {
+    const u = new URL(url);
+    return u.protocol === "https:" || u.protocol === "http:" ? u.href : undefined;
+  } catch {
+    return undefined;
+  }
+}

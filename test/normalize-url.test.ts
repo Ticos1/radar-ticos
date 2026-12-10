@@ -15,7 +15,13 @@ describe("normalizeUrl", () => {
 
   it("canonicalizes TikTok video URLs and drops tracking params", () => {
     const r = normalizeUrl("https://www.tiktok.com/@Ticos/video/7300000000000000000?is_from_webapp=1&sender_device=pc");
-    expect(r).toEqual({ platform: "tiktok", normalizedUrl: "https://www.tiktok.com/@ticos/video/7300000000000000000", externalId: "7300000000000000000" });
+    expect(r).toEqual({
+      platform: "tiktok",
+      normalizedUrl: "https://www.tiktok.com/@ticos/video/7300000000000000000",
+      externalId: "7300000000000000000",
+      // M1: the absolute URL as typed (with protocol) is kept for display; normalizedUrl is for dedup.
+      url: "https://www.tiktok.com/@Ticos/video/7300000000000000000?is_from_webapp=1&sender_device=pc",
+    });
   });
 
   it("keeps TikTok short links without resolving them (no network calls)", () => {
@@ -37,6 +43,28 @@ describe("normalizeUrl", () => {
 
   it("sorts params and strips utm_* for generic URLs", () => {
     expect(normalizeUrl("https://www.example.com/a/?b=2&utm_source=x&a=1#frag").normalizedUrl).toBe("https://example.com/a?a=1&b=2");
+  });
+
+  it("M1: input without protocol becomes an absolute https URL for display", () => {
+    const r = normalizeUrl("youtube.com/shorts/123");
+    expect(r.url).toBe("https://youtube.com/shorts/123");
+    expect(normalizeUrl("example.com/page").url).toBe("https://example.com/page");
+    expect(normalizeUrl("http://example.com/x").url).toBe("http://example.com/x");
+    expect(normalizeUrl("example.com:8080/x").url).toBe("https://example.com:8080/x");
+  });
+
+  it.each([
+    ["", /vazi|informe/i],
+    ["mailto:a@b.com", /Protocolo/],
+    ["data:text/html,<script>alert(1)</script>", /Protocolo/],
+    ["file:///etc/passwd", /Protocolo/],
+    ["https://user:pass@example.com/", /credenciais|usuário/i],
+    ["https://exa mple.com/", /espaço|inválid/i],
+    ["https://localhost/x", /domínio|inválid/i],
+    ["https://" + "a".repeat(2100) + ".com", /longa|caracteres/i],
+  ])("rejects %s with a clear message", (input, message) => {
+    expect(() => normalizeUrl(input)).toThrow(InvalidUrlError);
+    expect(() => normalizeUrl(input)).toThrow(message);
   });
 
   it("rejects invalid or non-http URLs", () => {

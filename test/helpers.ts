@@ -23,7 +23,7 @@ export function fakeFetch(route: (url: URL) => Response | Promise<Response>): ty
 export async function resetDb(): Promise<void> {
   const db = (env as unknown as AppEnv).DB;
   await db.batch(
-    ["opportunities", "trend_evidence", "discovery_metrics", "discoveries", "trends", "saved_ideas", "experiments", "scan_runs", "settings", "api_usage"].map(
+    ["opportunities", "trend_evidence", "discovery_metrics", "discoveries", "trends", "saved_ideas", "experiments", "scan_runs", "settings", "api_usage", "rate_limits"].map(
       (t) => db.prepare(`DELETE FROM ${t}`),
     ),
   );

@@ -15,7 +15,8 @@ import {
 } from "../scoring/factors";
 import { DEFAULT_WEIGHTS } from "../scoring/weights";
 
-const MAX_TRENDS_SCORED = 300;
+/** Trends scored per scan step. */
+export const SCORE_BATCH = 50;
 
 interface TrendForScoring {
   id: string;
@@ -46,25 +47,54 @@ export async function getWeights(db: D1Database): Promise<ScoringWeights> {
  * for every trend candidate. Existing workflow status (saved/discarded) and the
  * manual adaptation judgement are preserved.
  */
-export async function scoreOpportunities(db: D1Database, now: string): Promise<number> {
+export async function scoreOpportunities(
+  db: D1Database,
+  now: string,
+  page: { afterId?: string | null; limit?: number; trendIds?: string[] } = {},
+): Promise<{ scored: number; lastId: string | null; more: boolean }> {
+  const limit = page.limit ?? SCORE_BATCH;
   const weights = await getWeights(db);
+  const only = page.trendIds ? "AND t.id IN (SELECT value FROM json_each(?3))" : "";
   const { results: trends } = await db
     .prepare(
       `SELECT t.id, t.label, t.stage, t.stage_reason, t.brazil_status, t.distinct_creators, t.discovery_count, t.is_demo,
               o.adaptation_feasibility
        FROM trends t LEFT JOIN opportunities o ON o.trend_id = t.id
-       ORDER BY t.last_seen_at DESC LIMIT ?1`,
+       WHERE t.id > ?1 ${only} ORDER BY t.id LIMIT ?2`,
     )
-    .bind(MAX_TRENDS_SCORED)
+    .bind(...[page.afterId ?? "", limit, ...(page.trendIds ? [JSON.stringify(page.trendIds)] : [])])
     .all<TrendForScoring>();
-  if (trends.length === 0) return 0;
+  if (trends.length === 0) return { scored: 0, lastId: page.afterId ?? null, more: false };
+  const lastId = trends.at(-1)!.id;
+  const more = trends.length === limit;
+  const scorable = trends.filter((t) => t.discovery_count > 0);
+  // A group left without independent evidence keeps its opportunity row (workflow
+  // status) but loses its score: an old score must not survive without evidence.
+  const emptied = trends.filter((t) => t.discovery_count === 0).map((t) => t.id);
+  const clearEmpty = emptied.length
+    ? [
+        db
+          .prepare(
+            `UPDATE opportunities SET score = NULL, coverage = 0, score_breakdown = '[]',
+               summary = 'Sem evidências independentes no grupo.', computed_at = ?1, updated_at = ?1
+             WHERE trend_id IN (SELECT value FROM json_each(?2))`,
+          )
+          .bind(now, JSON.stringify(emptied)),
+      ]
+    : [];
+  if (scorable.length === 0) {
+    if (clearEmpty.length) await db.batch(clearEmpty);
+    return { scored: 0, lastId, more };
+  }
 
+  // Only independent evidence is scored: rows with analysis_allowed = 0 (YouTube
+  // API Data) never reach the factors, and viewHistory() ignores their metrics.
   const { results: items } = await db
     .prepare(
       `SELECT id, trend_id, title_original, description_original, published_at FROM discoveries
-       WHERE trend_id IN (SELECT value FROM json_each(?1))`,
+       WHERE analysis_allowed = 1 AND trend_id IN (SELECT value FROM json_each(?1))`,
     )
-    .bind(JSON.stringify(trends.map((t) => t.id)))
+    .bind(JSON.stringify(scorable.map((t) => t.id)))
     .all<ItemRow>();
   const byTrend = new Map<string, ItemRow[]>();
   for (const it of items) {
@@ -75,7 +105,7 @@ export async function scoreOpportunities(db: D1Database, now: string): Promise<n
   const histories = await viewHistory(db, items.map((i) => i.id));
 
   const statements: D1PreparedStatement[] = [];
-  for (const t of trends) {
+  for (const t of scorable) {
     const members = byTrend.get(t.id) ?? [];
     const gapReason = t.stage_reason?.split("Brasil: ")[1] ?? "";
     const result = computeScore(
@@ -115,8 +145,8 @@ export async function scoreOpportunities(db: D1Database, now: string): Promise<n
         ),
     );
   }
-  await db.batch(statements);
-  return trends.length;
+  await db.batch([...statements, ...clearEmpty]);
+  return { scored: scorable.length, lastId, more };
 }
 
 interface OpportunityRow {

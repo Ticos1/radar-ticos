@@ -1,6 +1,11 @@
 # Copy to .dev.vars for local development (never commit .dev.vars).
+# With APP_ENV="development" and neither ADMIN_TOKEN nor Access configured, the API is open locally.
 APP_ENV="development"
-# Optional: YouTube Data API v3 key (Google Cloud Console, free quota).
-# YOUTUBE_API_KEY=""
-# Optional locally, REQUIRED in production for write endpoints.
+# Optional: admin token (min. 16 chars). If set, the API requires it locally too.
 # ADMIN_TOKEN=""
+# Optional: Cloudflare Access validation.
+# ACCESS_TEAM_DOMAIN="<team>.cloudflareaccess.com"
+# ACCESS_AUD=""
+# YouTube stays OFF in this phase (see docs/DEPLOYMENT.md). Both are needed to enable it:
+# YOUTUBE_API_KEY=""
+# YOUTUBE_ENABLED="true"

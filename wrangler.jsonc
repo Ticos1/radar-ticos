@@ -14,23 +14,32 @@
     {
       "binding": "DB",
       "database_name": "radar-ticos-db",
-      // Replace with the id printed by `npx wrangler d1 create radar-ticos-db`
-      // (see docs/DEPLOYMENT.md). The placeholder works for local development.
+      // PENDING CONFIGURATION: placeholder id. Replace with the id printed by
+      // `npx wrangler d1 create radar-ticos-db` once the real Cloudflare account and
+      // D1 database exist (see docs/DEPLOYMENT.md). Works for local development only.
       "database_id": "00000000-0000-0000-0000-000000000000",
       "migrations_dir": "migrations"
     }
   ],
-  // Daily scan at 09:00 UTC (06:00 in Brasília). Cron expressions are always UTC.
+  // Scan engine tick, every minute (free plan). Each tick enqueues the daily scan
+  // once per UTC day after 09:00 UTC (06:00 in Brasília) and executes at most ONE
+  // small step of the active scan, so no invocation does the whole scan.
   "triggers": {
-    "crons": ["0 9 * * *"]
+    "crons": ["* * * * *"]
   },
   // Non-secret configuration. Secrets (YOUTUBE_API_KEY, ADMIN_TOKEN) are set with
   // `npx wrangler secret put <NAME>` and never committed. Locally use .dev.vars.
+  // Cloudflare Access (recommended): add ACCESS_TEAM_DOMAIN ("<team>.cloudflareaccess.com")
+  // and ACCESS_AUD (the application's AUD tag) here once the Access app exists.
   "vars": {
     "APP_ENV": "production",
+    // Kept "false" until the first CPU measurement in production (see docs/DEPLOYMENT.md).
+    "YOUTUBE_ENABLED": "false",
     "YOUTUBE_SEARCH_DAILY_BUDGET": "20",
     "YOUTUBE_SEARCH_PER_RUN": "10"
   },
+  // Preview URLs would expose the same API on another hostname; keep them off.
+  "preview_urls": false,
   "observability": {
     "enabled": true
   }

@@ -14,6 +14,7 @@
   ],
   "vars": {
     "APP_ENV": "test",
+    "YOUTUBE_ENABLED": "true",
     "YOUTUBE_SEARCH_DAILY_BUDGET": "20",
     "YOUTUBE_SEARCH_PER_RUN": "10"
   }
