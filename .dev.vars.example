@@ -1,0 +1,6 @@
+# Copy to .dev.vars for local development (never commit .dev.vars).
+APP_ENV="development"
+# Optional: YouTube Data API v3 key (Google Cloud Console, free quota).
+# YOUTUBE_API_KEY=""
+# Optional locally, REQUIRED in production for write endpoints.
+# ADMIN_TOKEN=""

@@ -1,0 +1,103 @@
+@import "tailwindcss";
+@import "@fontsource/chakra-petch/500.css";
+@import "@fontsource/chakra-petch/600.css";
+@import "@fontsource/atkinson-hyperlegible/400.css";
+@import "@fontsource/atkinson-hyperlegible/700.css";
+
+/* RADAR TICOS tokens: night-sky indigo, ultraviolet + cyan signal colours. */
+@theme {
+  --color-noite: #120e2a;
+  --color-painel: #1a1540;
+  --color-painel-alto: #221c52;
+  --color-linha: #2d2660;
+  --color-ultra: #a07cff;
+  --color-ultra-forte: #7c4dff;
+  --color-ciano: #3fe3ee;
+  --color-texto: #ece9ff;
+  --color-nevoa: #a49fcb;
+  --color-demo: #f2c14e;
+  --color-alerta: #ff7a90;
+  --font-display: "Chakra Petch", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Atkinson Hyperlegible", ui-sans-serif, system-ui, sans-serif;
+}
+
+html {
+  background: var(--color-noite);
+  color: var(--color-texto);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  min-height: 100dvh;
+  background:
+    radial-gradient(60rem 40rem at 10% -10%, rgb(124 77 255 / 0.18), transparent 60%),
+    radial-gradient(40rem 30rem at 110% 10%, rgb(63 227 238 / 0.08), transparent 60%),
+    var(--color-noite);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-ciano);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* HUD panel: corner brackets instead of a generic drop-shadow card. */
+.hud {
+  position: relative;
+  background: rgb(26 21 64 / 0.72);
+  border: 1px solid var(--color-linha);
+  border-radius: 6px;
+}
+.hud::before,
+.hud::after {
+  content: "";
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  pointer-events: none;
+  border-color: var(--color-ultra);
+}
+.hud::before {
+  top: -1px;
+  left: -1px;
+  border-top: 2px solid;
+  border-left: 2px solid;
+  border-top-left-radius: 6px;
+}
+.hud::after {
+  bottom: -1px;
+  right: -1px;
+  border-bottom: 2px solid;
+  border-right: 2px solid;
+  border-bottom-right-radius: 6px;
+}
+
+@keyframes sweep {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.radar-sweep {
+  transform-origin: 50% 50%;
+  animation: sweep 6s linear infinite;
+}
+@keyframes radar-ping {
+  0% {
+    r: 3;
+    opacity: 0.9;
+  }
+  100% {
+    r: 12;
+    opacity: 0;
+  }
+}
+.blip-ping {
+  animation: radar-ping 2.4s ease-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .radar-sweep,
+  .blip-ping {
+    animation: none;
+  }
+}

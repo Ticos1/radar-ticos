@@ -1,0 +1,20 @@
+{
+  // Test-only configuration used by Vitest (no static assets, no cron, test vars).
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "radar-ticos-test",
+  "main": "src/worker/index.ts",
+  "compatibility_date": "2026-12-01",
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "radar-ticos-test-db",
+      "database_id": "00000000-0000-0000-0000-000000000001",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "vars": {
+    "APP_ENV": "test",
+    "YOUTUBE_SEARCH_DAILY_BUDGET": "20",
+    "YOUTUBE_SEARCH_PER_RUN": "10"
+  }
+}

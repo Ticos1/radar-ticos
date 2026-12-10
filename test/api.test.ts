@@ -1,0 +1,80 @@
+import { exports } from "cloudflare:workers";
+import { beforeEach, describe, expect, it } from "vitest";
+import type { DashboardDto, ManualImportResponse } from "../src/shared/api";
+import { handleApi } from "../src/worker/api";
+import { testEnv, resetDb } from "./helpers";
+
+beforeEach(resetDb);
+
+const call = (path: string, init?: RequestInit) => exports.default.fetch(new Request(`https://radar.test${path}`, init));
+const ctx = { waitUntil: () => {}, passThroughOnException: () => {}, props: {} } as unknown as ExecutionContext;
+
+describe("API", () => {
+  it("health check", async () => {
+    const res = await call("/api/health");
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ ok: true, database: "ok" });
+  });
+
+  it("dashboard on an empty database shows no invented numbers", async () => {
+    const res = await call("/api/dashboard");
+    const d = (await res.json()) as DashboardDto;
+    expect(d.totals).toEqual({ discoveries: 0, trends: 0, opportunities: 0, demoDiscoveries: 0 });
+    expect(d.recentDiscoveries).toEqual([]);
+    expect(d.byCountry).toEqual([]);
+    expect(d.lastScan).toBeNull();
+    expect(d.connectors.find((c) => c.id === "youtube")?.state).toBe("needs_credentials");
+    expect(d.connectors.find((c) => c.id === "tiktok")?.state).toBe("manual_only");
+  });
+
+  it("manual import: creates (201), then deduplicates (200)", async () => {
+    const body = { url: "https://www.instagram.com/reel/XYZ123/", title: "Pokémon AI animation", country: "KR", category: "ai_videos" };
+    const init = { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) };
+    const r1 = await call("/api/discoveries/manual", init);
+    expect(r1.status).toBe(201);
+    const j1 = (await r1.json()) as ManualImportResponse;
+    expect(j1.discovery.platform).toBe("instagram");
+    const r2 = await call("/api/discoveries/manual", { ...init, body: JSON.stringify({ ...body, url: "instagram.com/p/XYZ123" }) });
+    expect(r2.status).toBe(200);
+    expect(((await r2.json()) as ManualImportResponse).created).toBe(false);
+  });
+
+  it("manual import: returns 400 with details for invalid input", async () => {
+    const res = await call("/api/discoveries/manual", { method: "POST", body: JSON.stringify({ url: "nope" }) });
+    expect(res.status).toBe(400);
+    expect(((await res.json()) as { details: string[] }).details.length).toBeGreaterThan(0);
+  });
+
+  it("production without ADMIN_TOKEN is read-only; with token requires Bearer", async () => {
+    const post = () => new Request("https://radar.test/api/scans", { method: "POST" });
+    expect((await handleApi(post(), testEnv({ APP_ENV: "production", ADMIN_TOKEN: undefined }), ctx)).status).toBe(403);
+    const prod = testEnv({ APP_ENV: "production", ADMIN_TOKEN: "s3cret-token" });
+    expect((await handleApi(post(), prod, ctx)).status).toBe(401);
+    const authed = new Request("https://radar.test/api/scans", { method: "POST", headers: { authorization: "Bearer s3cret-token" } });
+    expect((await handleApi(authed, prod, ctx)).status).toBe(201);
+    // Reads stay open.
+    expect((await handleApi(new Request("https://radar.test/api/dashboard"), prod, ctx)).status).toBe(200);
+  });
+
+  it("demo data is opt-in, labelled and removable", async () => {
+    expect((await call("/api/demo", { method: "POST" })).status).toBe(201);
+    const real = (await (await call("/api/dashboard")).json()) as DashboardDto;
+    expect(real.totals.discoveries).toBe(0);
+    expect(real.totals.demoDiscoveries).toBeGreaterThan(0);
+    const demo = (await (await call("/api/dashboard?demo=1")).json()) as DashboardDto;
+    expect(demo.recentDiscoveries.length).toBeGreaterThan(0);
+    expect(demo.recentDiscoveries.every((d) => d.isDemo && d.title.startsWith("[DEMO]"))).toBe(true);
+    await call("/api/demo", { method: "DELETE" });
+    const after = (await (await call("/api/dashboard?demo=1")).json()) as DashboardDto;
+    expect(after.totals.demoDiscoveries).toBe(0);
+  });
+
+  it("validates scoring weights", async () => {
+    const bad = await call("/api/settings/scoring-weights", { method: "PUT", body: JSON.stringify({ growth: 1 }) });
+    expect(bad.status).toBe(400);
+  });
+
+  it("unknown routes return 404 JSON", async () => {
+    expect((await call("/api/nope")).status).toBe(404);
+  });
+});
