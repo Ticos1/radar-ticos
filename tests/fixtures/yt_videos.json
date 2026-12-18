@@ -1,0 +1,4 @@
+{"items":[
+{"id":"abc123","snippet":{"title":"Pokemon made with AI","channelTitle":"Chan A","publishedAt":"2026-12-17T10:00:00Z","thumbnails":{"default":{"url":"https://i.ytimg.com/d.jpg"},"high":{"url":"https://i.ytimg.com/h.jpg"}}},"statistics":{"viewCount":"50000","likeCount":"3000","commentCount":"120"}},
+{"id":"def456","snippet":{"title":"No stats video","channelTitle":"Chan B","publishedAt":"2026-12-18T01:00:00Z","thumbnails":{}},"statistics":{"viewCount":"10"}}
+]}
