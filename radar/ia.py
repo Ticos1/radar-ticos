@@ -3,10 +3,12 @@ from __future__ import annotations
 import json
 import os
 import re
+import sys
 import time
 
 import requests
 
+from radar.fontes import status_http
 from radar.modelo import Item
 
 URL = "https://models.github.ai/inference/chat/completions"
@@ -40,7 +42,7 @@ def extrair_json(texto: str | None) -> dict | None:
             d = json.loads(c)
         except ValueError:
             continue
-        if isinstance(d, dict) and all(k in d for k in CHAVES):
+        if isinstance(d, dict) and all(isinstance(d.get(k), str) and d[k].strip() for k in CHAVES):
             return d
     return None
 
@@ -78,7 +80,9 @@ def enriquecer(itens: list[Item], chamar=None, limite: int = 40, pausa=time.slee
             pausa(1)
         try:
             texto = chamar(item)
-        except Exception:
+        except Exception as e:
+            st = status_http(e)
+            print(f"ia: parou ({type(e).__name__}{f' HTTP {st}' if st else ''})", file=sys.stderr)
             break
         d = extrair_json(texto)
         if d is not None:

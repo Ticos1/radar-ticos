@@ -22,6 +22,26 @@ def _chave(chave: str | None) -> str:
     return chave
 
 
+class YouTubeHTTPError(RuntimeError):
+    def __init__(self, status: int, motivo: str | None = None):
+        super().__init__(f"YouTube HTTP {status}" + (f" ({motivo})" if motivo else ""))
+        self.status = status
+
+
+def _checar(resp) -> None:
+    """Como raise_for_status, mas sem vazar a URL (que contém a chave)."""
+    try:
+        resp.raise_for_status()
+    except requests.HTTPError as e:
+        r = e.response if e.response is not None else resp
+        motivo = None
+        try:
+            motivo = r.json()["error"]["errors"][0]["reason"]
+        except Exception:
+            pass
+        raise YouTubeHTTPError(getattr(r, "status_code", 0) or 0, motivo) from None
+
+
 def _int(v) -> int | None:
     return int(v) if v is not None else None
 
@@ -49,7 +69,7 @@ def parse_videos(dados: dict) -> list[Item]:
 
 def _buscar(http, params: dict) -> list[str]:
     resp = http.get(f"{API}/search", params=params, timeout=TIMEOUT)
-    resp.raise_for_status()
+    _checar(resp)
     return [i["id"]["videoId"] for i in resp.json().get("items", []) if i.get("id", {}).get("videoId")]
 
 
@@ -76,7 +96,7 @@ def coletar(cfg: dict, http=requests, chave: str | None = None, agora: datetime 
         resp = http.get(f"{API}/videos", params={
             "part": "snippet,statistics", "id": ",".join(ids[i:i + 50]), "key": chave,
         }, timeout=TIMEOUT)
-        resp.raise_for_status()
+        _checar(resp)
         itens += parse_videos(resp.json())
     return itens
 
@@ -87,5 +107,5 @@ def contar_br(consulta: str, depois_de: datetime, http=requests, chave: str | No
         "regionCode": "BR", "publishedAfter": _rfc3339(depois_de), "maxResults": 10,
         "key": _chave(chave),
     }, timeout=TIMEOUT)
-    resp.raise_for_status()
+    _checar(resp)
     return len(resp.json().get("items", []))

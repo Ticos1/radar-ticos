@@ -20,10 +20,10 @@ def carregar(caminho: Path) -> list[Item]:
         return []
     try:
         dados = json.loads(caminho.read_text(encoding="utf-8"))
-    except json.JSONDecodeError as e:
-        print(f"aviso: {caminho} corrompido ({e}); começando vazio", file=sys.stderr)
+        return [Item.from_dict(d) for d in dados]
+    except (json.JSONDecodeError, KeyError, TypeError, ValueError, AttributeError) as e:
+        print(f"aviso: {caminho} corrompido ({type(e).__name__}); começando vazio", file=sys.stderr)
         return []
-    return [Item.from_dict(d) for d in dados]
 
 
 def salvar(caminho: Path, itens: list[Item]) -> None:

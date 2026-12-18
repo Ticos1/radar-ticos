@@ -126,3 +126,46 @@ def test_verificar_para_no_erro():
 
     lacuna.verificar(itens, contar=contar)
     assert [i.lacuna_br for i in itens] == ["tem", None, None]
+
+
+def test_extrair_json_exige_strings_nao_vazias():
+    assert ia.extrair_json('{"titulo_pt":"a","resumo":"  ","por_que":"c","gancho":"d","palavras_pt":"e"}') is None
+    assert ia.extrair_json('{"titulo_pt":"a","resumo":1,"por_que":"c","gancho":"d","palavras_pt":"e"}') is None
+    assert ia.extrair_json('{"titulo_pt":"a","resumo":null,"por_que":"c","gancho":"d","palavras_pt":"e"}') is None
+
+
+class ErroHTTP(RuntimeError):
+    def __init__(self, status):
+        super().__init__("segredo key=ABC")
+        self.status = status
+
+
+def test_enriquecer_loga_tipo_sem_mensagem(capsys):
+    def chamar(i):
+        raise ErroHTTP(429)
+
+    ia.enriquecer([mk(1)], chamar=chamar, pausa=lambda s: None)
+    err = capsys.readouterr().err
+    assert "ErroHTTP" in err and "429" in err and "ABC" not in err
+
+
+def test_verificar_pula_erro_http_nao_429_e_para_em_429(capsys):
+    itens = [mk(i, 10 - i, ia_={"palavras_pt": f"p{i}"}) for i in range(4)]
+    seq = iter([ErroHTTP(500), 0, ErroHTTP(429), 0])
+
+    def contar(q, d):
+        r = next(seq)
+        if isinstance(r, Exception):
+            raise r
+        return r
+
+    lacuna.verificar(itens, contar=contar)
+    assert [i.lacuna_br for i in itens] == [None, "ninguem", None, None]
+    assert "ABC" not in capsys.readouterr().err
+
+
+def test_verificar_para_sem_chave(monkeypatch):
+    monkeypatch.delenv("YOUTUBE_API_KEY", raising=False)
+    itens = [mk(i, 10 - i, ia_={"palavras_pt": "p"}) for i in range(2)]
+    lacuna.verificar(itens)
+    assert all(i.lacuna_br is None for i in itens)

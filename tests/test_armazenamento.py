@@ -64,3 +64,11 @@ def test_carregar_arquivo_corrompido(tmp_path, capsys):
 def test_salvar_nao_deixa_temporarios(tmp_path):
     salvar(tmp_path / "itens.json", [mk()])
     assert [f.name for f in tmp_path.iterdir()] == ["itens.json"]
+
+
+def test_carregar_estrutura_errada(tmp_path):
+    p = tmp_path / "i.json"
+    p.write_text('[{"foo": 1}]')
+    assert carregar(p) == []
+    p.write_text('{"a": 1}')
+    assert carregar(p) == []

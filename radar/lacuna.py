@@ -1,6 +1,8 @@
 from __future__ import annotations
 
-from radar.fontes import youtube
+import sys
+
+from radar.fontes import status_http, youtube
 from radar.modelo import Item
 
 
@@ -17,6 +19,11 @@ def verificar(itens: list[Item], contar=None, limite: int = 15) -> None:
     for item in alvo:
         try:
             n = contar(item.ia["palavras_pt"], item.publicado_em)
-        except Exception:
+        except Exception as e:
+            st = status_http(e)
+            print(f"lacuna: {type(e).__name__}{f' HTTP {st}' if st else ''}", file=sys.stderr)
+            # Erro HTTP isolado: pula o item. 429/403 (cota) ou sem chave: para.
+            if st is not None and st not in (403, 429):
+                continue
             break
         item.lacuna_br = classificar(n)

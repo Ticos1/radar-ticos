@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable
@@ -12,6 +13,13 @@ from radar.armazenamento import carregar, mesclar, salvar
 from radar.fontes import instagram, itchio, reddit, tiktok, youtube
 from radar.modelo import Item, _para_iso
 from radar.pontuacao import aplicar_pontuacao
+
+
+_SEGREDO = re.compile(r"([?&](?:key|token|access_token)=)[^&\s]+", re.I)
+
+
+def _limpar_erro(msg: str) -> str:
+    return _SEGREDO.sub(r"\1***", msg)[:200]
 
 
 def coletores_padrao() -> dict[str, Callable[[dict], list[Item]]]:
@@ -36,7 +44,7 @@ def executar(raiz: Path, coletores=None, agora: datetime | None = None,
             novos += itens
             fontes[nome] = {"ok": True, "itens": len(itens), "erro": None}
         except Exception as e:
-            fontes[nome] = {"ok": False, "itens": 0, "erro": str(e)[:200]}
+            fontes[nome] = {"ok": False, "itens": 0, "erro": _limpar_erro(str(e))}
 
     caminho = raiz / "data" / "itens.json"
     itens = mesclar(carregar(caminho), novos, agora)
@@ -46,7 +54,7 @@ def executar(raiz: Path, coletores=None, agora: datetime | None = None,
         try:
             passo(itens)
         except Exception as e:
-            avisos.append(f"{rotulo}: {str(e)[:100]}")
+            avisos.append(f"{rotulo}: {_limpar_erro(str(e))[:100]}")
     salvar(caminho, itens)
 
     status = {"atualizado_em": _para_iso(agora), "fontes": fontes}

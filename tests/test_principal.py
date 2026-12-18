@@ -73,3 +73,14 @@ def test_config_carrega():
     assert "pokemon" in cfg["reddit"]["subreddits"]
     assert cfg["itchio"]["tags"] and cfg["youtube"]["buscas"] and cfg["youtube"]["canais"] == []
     assert "pokemon" in cfg["tiktok"]["contas"] and "pokemon" in cfg["instagram"]["contas"]
+
+
+def test_chave_nao_vaza_em_status_nem_stdout(tmp_path, capsys):
+    def quebra(cfg):
+        raise RuntimeError("403 for url: https://www.googleapis.com/x?part=a&key=SECRET123&q=b")
+
+    executar(raiz(tmp_path), coletores={"youtube": quebra}, agora=AGORA,
+             enriquecer=lambda i: 0, verificar=lambda i: None)
+    assert "SECRET123" not in (tmp_path / "data/status.json").read_text()
+    assert "SECRET123" not in capsys.readouterr().out
+    assert "key=***" in (tmp_path / "data/status.json").read_text()

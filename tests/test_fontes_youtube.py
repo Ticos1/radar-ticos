@@ -65,3 +65,22 @@ def test_canal_tem_published_after_7_dias_e_config_vazia():
     youtube.coletar({"youtube": {"buscas": None, "canais": ["UC1"]}}, http=http, chave="k", agora=AGORA)
     assert http.params["publishedAfter"] == "2026-12-11T12:00:00Z"
     assert youtube.coletar({"youtube": {"buscas": None, "canais": None}}, http=http, chave="k") == []
+
+
+def test_erro_http_nao_vaza_chave():
+    import requests
+    import pytest
+    from radar.fontes import youtube
+
+    class R:
+        status_code = 403
+        def json(self): return {"error": {"errors": [{"reason": "quotaExceeded"}]}}
+        def raise_for_status(self):
+            raise requests.HTTPError("403 for url: https://x?key=SECRET123", response=self)
+
+    class H:
+        def get(self, *a, **k): return R()
+
+    with pytest.raises(RuntimeError) as ei:
+        youtube.contar_br("x", datetime(2026, 1, 1, tzinfo=timezone.utc), http=H(), chave="SECRET123")
+    assert "SECRET123" not in str(ei.value) and "403" in str(ei.value) and "quotaExceeded" in str(ei.value)
