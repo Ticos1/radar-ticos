@@ -11,8 +11,8 @@ import requests
 from radar.fontes import status_http
 from radar.modelo import Item
 
-URL = "https://models.github.ai/inference/chat/completions"
-MODELO = "openai/gpt-4o-mini"
+MODELO = "gemini-2.5-flash-lite"
+URL = f"https://generativelanguage.googleapis.com/v1beta/models/{MODELO}:generateContent"
 MAX_TENTATIVAS = 3
 CHAVES = ("titulo_pt", "resumo", "por_que", "gancho", "palavras_pt")
 
@@ -48,10 +48,10 @@ def extrair_json(texto: str | None) -> dict | None:
     return None
 
 
-def chamar_github_models(item: Item, http=requests) -> str:
-    token = os.environ.get("GITHUB_TOKEN")
-    if not token:
-        raise RuntimeError("GITHUB_TOKEN ausente")
+def chamar_gemini(item: Item, http=requests) -> str:
+    chave = os.environ.get("GEMINI_API_KEY")
+    if not chave:
+        raise RuntimeError("GEMINI_API_KEY ausente")
     metricas = {"views": item.views, "curtidas": item.curtidas, "comentarios": item.comentarios}
     usuario = (
         f"fonte: {item.fonte}\ntitulo: {item.titulo}\nautor: {item.autor}\n"
@@ -59,26 +59,29 @@ def chamar_github_models(item: Item, http=requests) -> str:
     )
     resp = http.post(
         URL,
-        headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
+        headers={"x-goog-api-key": chave, "Content-Type": "application/json"},
         json={
-            "model": MODELO,
-            "messages": [{"role": "system", "content": SISTEMA}, {"role": "user", "content": usuario}],
-            "response_format": {"type": "json_object"},
-            "temperature": 0.7,
+            "systemInstruction": {"parts": [{"text": SISTEMA}]},
+            "contents": [{"role": "user", "parts": [{"text": usuario}]}],
+            "generationConfig": {"responseMimeType": "application/json", "temperature": 0.7},
         },
         timeout=30,
     )
     resp.raise_for_status()
-    return resp.json()["choices"][0]["message"]["content"]
+    candidatos = resp.json().get("candidates") or []
+    if not candidatos:
+        return ""  # resposta bloqueada/vazia: conta como resposta inválida
+    partes = (candidatos[0].get("content") or {}).get("parts") or []
+    return "".join(p.get("text", "") for p in partes)
 
 
 def enriquecer(itens: list[Item], chamar=None, limite: int = 40, pausa=time.sleep) -> int:
-    chamar = chamar or chamar_github_models
+    chamar = chamar or chamar_gemini
     pendentes = sorted((i for i in itens if i.ia is None and i.ia_tentativas < MAX_TENTATIVAS), key=lambda i: i.pontuacao, reverse=True)[:limite]
     feitos = 0
     for n, item in enumerate(pendentes):
         if n:
-            pausa(4)  # limite grátis do GitHub Models: ~15 pedidos por minuto
+            pausa(4)  # respeita o limite por minuto da faixa grátis do Gemini
         try:
             texto = chamar(item)
         except Exception as e:

@@ -64,33 +64,47 @@ def test_enriquecer_respeita_limite():
     assert n == 2
 
 
-def test_chamar_padrao_sem_token(monkeypatch):
-    monkeypatch.delenv("GITHUB_TOKEN", raising=False)
+def test_chamar_padrao_sem_chave(monkeypatch):
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     with pytest.raises(RuntimeError):
-        ia.chamar_github_models(mk(1))
+        ia.chamar_gemini(mk(1))
 
 
 def test_chamar_padrao_requisicao(monkeypatch):
-    monkeypatch.setenv("GITHUB_TOKEN", "tok")
+    monkeypatch.setenv("GEMINI_API_KEY", "chave")
     visto = {}
 
     class R:
         def raise_for_status(self): pass
-        def json(self): return {"choices": [{"message": {"content": JSON_OK}}]}
+        def json(self): return {"candidates": [{"content": {"parts": [{"text": JSON_OK}]}}]}
 
     class H:
         def post(self, url, headers=None, json=None, timeout=None):
             visto.update(url=url, headers=headers, json=json, timeout=timeout)
             return R()
 
-    assert ia.chamar_github_models(mk(1), http=H()) == JSON_OK
-    assert visto["url"] == "https://models.github.ai/inference/chat/completions"
-    assert visto["headers"]["Authorization"] == "Bearer tok"
-    assert visto["json"]["model"] == "openai/gpt-4o-mini"
-    assert visto["json"]["response_format"] == {"type": "json_object"}
+    assert ia.chamar_gemini(mk(1), http=H()) == JSON_OK
+    assert visto["url"] == "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent"
+    assert visto["headers"]["x-goog-api-key"] == "chave"
+    assert "chave" not in visto["url"]
+    assert visto["json"]["generationConfig"]["responseMimeType"] == "application/json"
     assert visto["timeout"] == 30
-    usuario = visto["json"]["messages"][-1]["content"]
+    usuario = visto["json"]["contents"][-1]["parts"][0]["text"]
     assert "t1" in usuario and "https://x/1" in usuario and "au" in usuario
+    assert visto["json"]["systemInstruction"]["parts"][0]["text"]
+
+
+def test_chamar_gemini_resposta_bloqueada(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "chave")
+
+    class R:
+        def raise_for_status(self): pass
+        def json(self): return {"promptFeedback": {"blockReason": "SAFETY"}}
+
+    class H:
+        def post(self, *a, **k): return R()
+
+    assert ia.chamar_gemini(mk(1), http=H()) == ""
 
 
 def test_classificar():

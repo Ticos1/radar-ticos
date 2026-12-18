@@ -43,9 +43,17 @@ No GitHub, vá na aba **Actions** > **Radar** > **Run workflow** > **Run workflo
 
 Na página, cada fonte aparece como uma etiqueta (chip). Se uma fonte aparece como **falhou**, só ela deu problema; o resto funciona normalmente. É comum **TikTok, Instagram e Reddit** falharem em alguns dias, porque essas plataformas bloqueiam acessos automáticos. Normalmente não precisa fazer nada: na próxima rodada costuma voltar. Se uma fonte falhar por vários dias seguidos, confira os nomes das contas em `config/fontes.yaml`.
 
-## IA gratuita
+## IA gratuita (Google Gemini)
 
-Os resumos e ganchos em português são feitos pelo GitHub Models, que é gratuito e usa o próprio token do GitHub (nada para configurar). Se a IA falhar ou atingir o limite, o item aparece sem resumo e tenta de novo na rodada seguinte.
+Os resumos e ganchos em português são feitos pelo Google Gemini (modelo Gemini 2.5 Flash-Lite), na faixa gratuita. Na faixa gratuita o Google pode usar os pedidos para melhorar os produtos dele; o radar só manda título, autor, link e números de conteúdo que já é público. Se a IA falhar ou atingir o limite, o item aparece sem resumo e tenta de novo na rodada seguinte.
+
+Como criar a chave (uma vez só):
+
+1. Entre em https://aistudio.google.com com sua conta Google.
+2. Clique em **Get API key** e depois em **Create API key**.
+3. Copie a chave.
+4. No GitHub, abra este repositório > **Settings** > **Secrets and variables** > **Actions** > **New repository secret**.
+5. Em *Name* escreva exatamente `GEMINI_API_KEY`, cole a chave em *Secret* e clique em **Add secret**.
 
 ## Problemas comuns
 
