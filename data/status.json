@@ -1,10 +1,10 @@
 {
-  "atualizado_em": "2026-12-18T07:29:24Z",
+  "atualizado_em": "2026-12-18T07:46:56Z",
   "fontes": {
     "youtube": {
       "ok": false,
       "itens": 0,
-      "erro": "YOUTUBE_API_KEY ausente"
+      "erro": "YouTube HTTP 400 (badRequest)"
     },
     "reddit": {
       "ok": false,
@@ -12,9 +12,9 @@
       "erro": "404 Client Error: Not Found for url: https://www.reddit.com/r/pokemon/top/.rss?t=day"
     },
     "itchio": {
-      "ok": true,
-      "itens": 72,
-      "erro": null
+      "ok": false,
+      "itens": 0,
+      "erro": "429 Client Error: Too Many Requests for url: https://itch.io/games/newest/tag-pokemon.xml"
     },
     "tiktok": {
       "ok": true,
