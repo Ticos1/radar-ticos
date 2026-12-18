@@ -1,0 +1,40 @@
+# Fontes do radar. Edite à vontade: adicione ou remova itens das listas.
+
+reddit:
+  subreddits: [pokemon, PokemonROMhacks, pokemongo, PokemonTCG, pokemonanime, stunfisk]
+
+itchio:
+  tags: [pokemon, fangame]
+
+youtube:
+  buscas:
+    - "pokemon ai game"
+    - "pokemon made with ai"
+    - "pokemon new"
+    - "pokemon challenge"
+    - "pokemon tcg pull"
+  # IDs de canais (começam com UC...). Para achar: abra o canal no YouTube,
+  # "Sobre" > "Compartilhar canal" > "Copiar ID do canal".
+  canais: []
+
+# Contas sem o @. Edite à vontade.
+tiktok:
+  contas:  # verificadas (existem e têm vídeos públicos)
+    - pokemon
+    - pokemongo
+    - pokemontcg
+    - pokemonunite
+    - dailypokemon
+    - wolfeyvgc
+    - pokemonshorts
+    - thepokemonfan
+
+# Contas sem o @. Edite à vontade. NÃO VERIFICADO: o Instagram bloqueia
+# acesso do ambiente de desenvolvimento; nomes escolhidos por serem conhecidos.
+instagram:
+  contas:
+    - pokemon  # não verificado
+    - pokemongoapp  # não verificado
+    - pokemontcg  # não verificado
+    - pokemonunite  # não verificado
+    - serebii  # não verificado

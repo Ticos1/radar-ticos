@@ -1,0 +1,30 @@
+{
+  "atualizado_em": "2026-12-18T07:18:04Z",
+  "fontes": {
+    "youtube": {
+      "ok": false,
+      "itens": 0,
+      "erro": "YOUTUBE_API_KEY ausente"
+    },
+    "reddit": {
+      "ok": false,
+      "itens": 0,
+      "erro": "404 Client Error: Not Found for url: https://www.reddit.com/r/pokemon/top/.rss?t=day"
+    },
+    "itchio": {
+      "ok": true,
+      "itens": 72,
+      "erro": null
+    },
+    "tiktok": {
+      "ok": true,
+      "itens": 55,
+      "erro": null
+    },
+    "instagram": {
+      "ok": false,
+      "itens": 0,
+      "erro": "429 Client Error: Too Many Requests for url: https://i.instagram.com/api/v1/users/web_profile_info/?username=pokemon"
+    }
+  }
+}
