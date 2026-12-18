@@ -50,7 +50,7 @@ Os resumos e ganchos em português são feitos pelo GitHub Models, que é gratui
 ## Problemas comuns
 
 - **A página diz "Não consegui carregar os dados"**: o Pages ainda não publicou ou a rodada do radar nunca rodou. Veja a aba **Actions**, rode o fluxo **Radar** manualmente e espere o deploy terminar.
-- **Nenhum resumo em português nos cards**: a IA gratuita pode ter atingido o limite. O radar tenta de novo na próxima rodada; um item que falha 3 vezes é pulado para não travar os outros.
+- **Nenhum resumo em português nos cards**: a IA gratuita pode ter atingido o limite. O radar tenta de novo na próxima rodada; se a IA devolver uma resposta inválida 3 vezes para o mesmo item, ele é pulado para não travar os outros.
 - **Todos os chips "falhou"**: confira se o fluxo tem permissão de escrita (Settings > Actions > General > Workflow permissions) e se `YOUTUBE_API_KEY` está cadastrada.
 - **A etiqueta "NOVO" não aparece**: ela compara com a sua última visita neste navegador; na primeira visita nada é marcado como novo.
 - **Quer recomeçar as marcações (Fiz/Talvez/Ignorar)**: elas ficam só no seu navegador; limpe os dados do site para zerar.

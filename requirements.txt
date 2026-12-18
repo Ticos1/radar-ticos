@@ -1,5 +1,6 @@
-requests
-PyYAML
-feedparser
-yt-dlp
-pytest
+requests==2.34.2
+PyYAML==6.0.3
+feedparser==6.0.14
+# yt-dlp fica sem versão fixa: o TikTok muda sempre e só versões novas continuam funcionando
+yt-dlp>=2026.12.12
+pytest==9.1.1

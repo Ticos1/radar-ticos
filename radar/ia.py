@@ -78,7 +78,7 @@ def enriquecer(itens: list[Item], chamar=None, limite: int = 40, pausa=time.slee
     feitos = 0
     for n, item in enumerate(pendentes):
         if n:
-            pausa(1)
+            pausa(4)  # limite grátis do GitHub Models: ~15 pedidos por minuto
         try:
             texto = chamar(item)
         except Exception as e:
