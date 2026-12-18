@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+from calendar import timegm
 from datetime import datetime, timezone
 
+import feedparser
 import requests
 
 from radar.fontes import TIMEOUT, USER_AGENT
@@ -26,15 +28,58 @@ def parse(dados: dict) -> list[Item]:
     return itens
 
 
-def coletar(cfg: dict, http=requests) -> list[Item]:
+def parse_rss(xml: str) -> list[Item]:
+    feed = feedparser.parse(xml)
+    if not feed.entries and (feed.bozo or not feed.version):
+        raise ValueError("RSS do Reddit invalido")
     itens = []
-    for sub in cfg["reddit"]["subreddits"]:
-        resp = http.get(
-            f"https://www.reddit.com/r/{sub}/top.json",
-            params={"t": "day", "limit": 25},
-            headers={"User-Agent": USER_AGENT},
-            timeout=TIMEOUT,
-        )
-        resp.raise_for_status()
-        itens.extend(parse(resp.json()))
+    for e in feed.entries:
+        if not e.get("link") or not e.get("updated_parsed"):
+            continue
+        itens.append(Item(
+            fonte="reddit",
+            url=e.link,
+            titulo=e.get("title", ""),
+            autor=e.get("author", "").removeprefix("/u/"),
+            publicado_em=datetime.fromtimestamp(timegm(e.updated_parsed), tz=timezone.utc),
+        ))
+    return itens
+
+
+def _json(sub: str, http) -> list[Item]:
+    resp = http.get(
+        f"https://www.reddit.com/r/{sub}/top.json",
+        params={"t": "day", "limit": 25},
+        headers={"User-Agent": USER_AGENT},
+        timeout=TIMEOUT,
+    )
+    resp.raise_for_status()
+    return parse(resp.json())
+
+
+def _rss(sub: str, http) -> list[Item]:
+    resp = http.get(
+        f"https://www.reddit.com/r/{sub}/top/.rss",
+        params={"t": "day"},
+        headers={"User-Agent": USER_AGENT},
+        timeout=TIMEOUT,
+    )
+    resp.raise_for_status()
+    return parse_rss(resp.text)
+
+
+def coletar(cfg: dict, http=requests) -> list[Item]:
+    itens: list[Item] = []
+    erros: list[Exception] = []
+    subs = cfg["reddit"]["subreddits"] or []
+    for sub in subs:
+        try:
+            try:
+                itens.extend(_json(sub, http))
+            except Exception:
+                itens.extend(_rss(sub, http))
+        except Exception as ex:
+            erros.append(ex)
+    if erros and len(erros) == len(subs):
+        raise erros[0]
     return itens

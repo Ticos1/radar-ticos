@@ -9,7 +9,7 @@ def de_entrada_ytdlp(e: dict) -> Item:
     return Item(
         fonte="tiktok",
         url=e["webpage_url"],
-        titulo=e.get("title") or e.get("description") or "",
+        titulo=(e.get("title") or e.get("description") or "")[:120],
         autor=e.get("uploader") or e.get("channel") or "",
         publicado_em=datetime.fromtimestamp(e["timestamp"], tz=timezone.utc),
         views=e.get("view_count"),
@@ -22,7 +22,8 @@ def de_entrada_ytdlp(e: dict) -> Item:
 def _extrair_padrao(url: str) -> dict:
     import yt_dlp
 
-    opts = {"quiet": True, "playlistend": 10, "skip_download": True}
+    opts = {"quiet": True, "playlistend": 10, "skip_download": True,
+            "socket_timeout": 15}
     with yt_dlp.YoutubeDL(opts) as ydl:
         return ydl.extract_info(url, download=False)
 
@@ -31,7 +32,7 @@ def coletar(cfg: dict, extrair=None) -> list[Item]:
     extrair = extrair or _extrair_padrao
     itens: list[Item] = []
     erros: list[Exception] = []
-    contas = cfg["tiktok"]["contas"]
+    contas = cfg["tiktok"]["contas"] or []
     for conta in contas:
         try:
             info = extrair(f"https://www.tiktok.com/@{conta}")

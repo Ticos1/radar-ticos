@@ -14,7 +14,7 @@ HEADERS = {
 }
 
 
-def parse(dados: dict) -> list[Item]:
+def parse(dados: dict, conta: str = "") -> list[Item]:
     itens = []
     for edge in dados["data"]["user"]["edge_owner_to_timeline_media"]["edges"]:
         n = edge["node"]
@@ -24,7 +24,7 @@ def parse(dados: dict) -> list[Item]:
             fonte="instagram",
             url=f"https://www.instagram.com/p/{n['shortcode']}/",
             titulo=titulo,
-            autor=(n.get("owner") or {}).get("username", ""),
+            autor=(n.get("owner") or {}).get("username") or conta,
             publicado_em=datetime.fromtimestamp(n["taken_at_timestamp"], tz=timezone.utc),
             views=n.get("video_view_count"),
             curtidas=(n.get("edge_liked_by") or {}).get("count"),
@@ -37,7 +37,7 @@ def parse(dados: dict) -> list[Item]:
 def coletar(cfg: dict, http=requests) -> list[Item]:
     itens: list[Item] = []
     erros: list[Exception] = []
-    contas = cfg["instagram"]["contas"]
+    contas = cfg["instagram"]["contas"] or []
     for conta in contas:
         try:
             resp = http.get(
@@ -45,7 +45,7 @@ def coletar(cfg: dict, http=requests) -> list[Item]:
                 params={"username": conta}, headers=HEADERS, timeout=TIMEOUT,
             )
             resp.raise_for_status()
-            itens.extend(parse(resp.json()))
+            itens.extend(parse(resp.json(), conta))
         except Exception as ex:
             erros.append(ex)
     if erros and len(erros) == len(contas):

@@ -59,14 +59,15 @@ def coletar(cfg: dict, http=requests, chave: str | None = None, agora: datetime 
     depois = _rfc3339(agora - timedelta(days=2))
     cfg_yt = cfg["youtube"]
     ids: list[str] = []
-    for consulta in cfg_yt.get("buscas", []):
+    for consulta in cfg_yt.get("buscas") or []:
         ids += _buscar(http, {
             "part": "snippet", "type": "video", "q": consulta, "order": "viewCount",
             "publishedAfter": depois, "relevanceLanguage": "en", "maxResults": 15, "key": chave,
         })
-    for canal in cfg_yt.get("canais", []):
+    for canal in cfg_yt.get("canais") or []:
         ids += _buscar(http, {
             "part": "snippet", "type": "video", "channelId": canal, "order": "date",
+            "publishedAfter": _rfc3339(agora - timedelta(days=7)),
             "maxResults": 5, "key": chave,
         })
     ids = list(dict.fromkeys(ids))

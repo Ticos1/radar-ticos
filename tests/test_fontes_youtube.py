@@ -12,7 +12,7 @@ AGORA = datetime(2026, 12, 18, 12, 0, tzinfo=timezone.utc)
 
 
 def carregar(nome):
-    return json.load(open(FIX / nome))
+    return json.loads((FIX / nome).read_text())
 
 
 def test_parse_videos():
@@ -58,3 +58,10 @@ def test_coletar_publishedafter_dois_dias():
     http = FakeHttp({"items": []})
     youtube.coletar({"youtube": {"buscas": ["x"], "canais": []}}, http=http, chave="k", agora=AGORA)
     assert http.params["publishedAfter"] == "2026-12-16T12:00:00Z"
+
+
+def test_canal_tem_published_after_7_dias_e_config_vazia():
+    http = FakeHttp({"items": []})
+    youtube.coletar({"youtube": {"buscas": None, "canais": ["UC1"]}}, http=http, chave="k", agora=AGORA)
+    assert http.params["publishedAfter"] == "2026-12-11T12:00:00Z"
+    assert youtube.coletar({"youtube": {"buscas": None, "canais": None}}, http=http, chave="k") == []
