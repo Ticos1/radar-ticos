@@ -1,0 +1,4 @@
+{"data":{"user":{"edge_owner_to_timeline_media":{"edges":[
+{"node":{"shortcode":"Cabc123","taken_at_timestamp":1766000000,"display_url":"https://scontent.cdninstagram.com/a.jpg","video_view_count":9000,"edge_liked_by":{"count":800},"edge_media_to_comment":{"count":20},"edge_media_to_caption":{"edges":[{"node":{"text":"Pokemon feito com IA"}}]},"owner":{"username":"poke_ai"}}},
+{"node":{"shortcode":"Cdef456","taken_at_timestamp":1766003600,"display_url":"https://scontent.cdninstagram.com/b.jpg","edge_liked_by":{"count":5},"edge_media_to_comment":{"count":0},"edge_media_to_caption":{"edges":[]},"owner":{"username":"poke_ai"}}}
+]}}}}
