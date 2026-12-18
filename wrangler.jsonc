@@ -14,10 +14,9 @@
     {
       "binding": "DB",
       "database_name": "radar-ticos-db",
-      // PENDING CONFIGURATION: placeholder id. Replace with the id printed by
-      // `npx wrangler d1 create radar-ticos-db` once the real Cloudflare account and
-      // D1 database exist (see docs/DEPLOYMENT.md). Works for local development only.
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      // Production D1 database (created with `npx wrangler d1 create radar-ticos-db`).
+      // Not a secret: the id only works for the owning Cloudflare account.
+      "database_id": "c3dd28ac-e40e-4206-8403-2da1b6ba8c56",
       "migrations_dir": "migrations"
     }
   ],

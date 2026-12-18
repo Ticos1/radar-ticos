@@ -2,7 +2,7 @@
 
 Tudo abaixo usa apenas recursos gratuitos. **Não cadastre cartão** e não ative planos pagos: o projeto foi dimensionado para o plano Workers Free.
 
-> **Estado atual:** ainda não houve deploy. O `database_id` em `wrangler.jsonc` é um **marcador provisório** (`00000000-…`) e continua como configuração pendente até a conta Cloudflare e o banco D1 reais existirem.
+> **Estado atual:** ainda não houve deploy. O banco D1 de produção `radar-ticos-db` já foi criado e o `database_id` real está em `wrangler.jsonc`. As migrations remotas **ainda não foram aplicadas**.
 
 ## Serviços externos que exigem cadastro ou configuração manual
 
@@ -30,7 +30,7 @@ npx wrangler login
 npx wrangler d1 create radar-ticos-db
 ```
 
-Copie o `database_id` exibido e substitua o marcador `00000000-0000-0000-0000-000000000000` em `wrangler.jsonc` (`d1_databases[0].database_id`).
+Copie o `database_id` exibido para `wrangler.jsonc` (`d1_databases[0].database_id`). **Feito:** `c3dd28ac-e40e-4206-8403-2da1b6ba8c56`.
 
 Aplicar as migrations no banco remoto (`0001_initial.sql` e `0002_hardening.sql`):
 
@@ -237,7 +237,7 @@ Guarde os arquivos fora do repositório. **Atenção:** quando o YouTube estiver
 ## Checklist de deploy
 
 - [ ] Conta Cloudflare criada no plano Free (sem cartão).
-- [ ] `npx wrangler d1 create radar-ticos-db` e `database_id` real em `wrangler.jsonc` (substituir o marcador).
+- [x] `npx wrangler d1 create radar-ticos-db` e `database_id` real em `wrangler.jsonc`.
 - [ ] `npm run db:migrate:remote` (0001 e 0002 aplicadas).
 - [ ] Autenticação: Cloudflare Access (`ACCESS_TEAM_DOMAIN`, `ACCESS_AUD`) **e/ou** `wrangler secret put ADMIN_TOKEN` (≥ 16 caracteres, aleatório).
 - [ ] `"preview_urls": false` mantido; workers.dev coberto pelo Access.

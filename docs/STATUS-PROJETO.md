@@ -61,7 +61,7 @@ Verificação desta rodada:
 
 ## Pendente / próximos passos
 
-1. **Ticos**: criar conta Cloudflare (gratuita), `wrangler login`, criar o D1 e substituir o `database_id` provisório em `wrangler.jsonc`.
+1. ~~Criar conta Cloudflare e o D1~~ — feito; `database_id` real (`c3dd28ac-…`) em `wrangler.jsonc`.
 2. **Ticos**: configurar Cloudflare Access (`ACCESS_TEAM_DOMAIN`, `ACCESS_AUD`) e/ou `ADMIN_TOKEN` — sem isso a API responde 503.
 3. `npm run db:migrate:remote` e `npm run deploy` (checklist em DEPLOYMENT.md).
 4. Medir CPU por invocação em produção (DEPLOYMENT.md, seção 9) com o YouTube desligado.
