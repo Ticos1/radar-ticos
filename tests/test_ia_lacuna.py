@@ -84,7 +84,7 @@ def test_chamar_padrao_requisicao(monkeypatch):
             return R()
 
     assert ia.chamar_gemini(mk(1), http=H()) == JSON_OK
-    assert visto["url"] == "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent"
+    assert visto["url"] == "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent"
     assert visto["headers"]["x-goog-api-key"] == "chave"
     assert "chave" not in visto["url"]
     assert visto["json"]["generationConfig"]["responseMimeType"] == "application/json"

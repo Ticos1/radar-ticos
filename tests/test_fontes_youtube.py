@@ -84,3 +84,28 @@ def test_erro_http_nao_vaza_chave():
     with pytest.raises(RuntimeError) as ei:
         youtube.contar_br("x", datetime(2026, 1, 1, tzinfo=timezone.utc), http=H(), chave="SECRET123")
     assert "SECRET123" not in str(ei.value) and "403" in str(ei.value) and "quotaExceeded" in str(ei.value)
+
+
+def test_erro_mostra_mensagem_do_google_sem_chave():
+    import requests as rq
+
+    class R:
+        status_code = 400
+        def raise_for_status(self):
+            raise rq.HTTPError("400 for url: https://x/?key=SEGREDO", response=self)
+        def json(self):
+            return {"error": {"message": "API key not valid. Please pass a valid API key.",
+                              "errors": [{"reason": "badRequest"}]}}
+
+    class H:
+        def get(self, url, params=None, timeout=None):
+            return R()
+
+    with pytest.raises(youtube.YouTubeHTTPError) as e:
+        youtube.contar_br("x", AGORA, http=H(), chave="SEGREDO")
+    assert "API key not valid" in str(e.value) and "SEGREDO" not in str(e.value)
+
+
+def test_chave_com_espacos_e_limpa(monkeypatch):
+    monkeypatch.setenv("YOUTUBE_API_KEY", "  abc \n")
+    assert youtube._chave(None) == "abc"

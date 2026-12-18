@@ -11,7 +11,7 @@ import requests
 from radar.fontes import status_http
 from radar.modelo import Item
 
-MODELO = "gemini-2.5-flash-lite"
+MODELO = "gemini-3.5-flash-lite"
 URL = f"https://generativelanguage.googleapis.com/v1beta/models/{MODELO}:generateContent"
 MAX_TENTATIVAS = 3
 CHAVES = ("titulo_pt", "resumo", "por_que", "gancho", "palavras_pt")
@@ -49,7 +49,7 @@ def extrair_json(texto: str | None) -> dict | None:
 
 
 def chamar_gemini(item: Item, http=requests) -> str:
-    chave = os.environ.get("GEMINI_API_KEY")
+    chave = (os.environ.get("GEMINI_API_KEY") or "").strip()
     if not chave:
         raise RuntimeError("GEMINI_API_KEY ausente")
     metricas = {"views": item.views, "curtidas": item.curtidas, "comentarios": item.comentarios}

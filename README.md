@@ -45,7 +45,7 @@ Na página, cada fonte aparece como uma etiqueta (chip). Se uma fonte aparece co
 
 ## IA gratuita (Google Gemini)
 
-Os resumos e ganchos em português são feitos pelo Google Gemini (modelo Gemini 2.5 Flash-Lite), na faixa gratuita. Na faixa gratuita o Google pode usar os pedidos para melhorar os produtos dele; o radar só manda título, autor, link e números de conteúdo que já é público. Se a IA falhar ou atingir o limite, o item aparece sem resumo e tenta de novo na rodada seguinte.
+Os resumos e ganchos em português são feitos pelo Google Gemini (modelo Gemini 3.5 Flash-Lite), na faixa gratuita. Na faixa gratuita o Google pode usar os pedidos para melhorar os produtos dele; o radar só manda título, autor, link e números de conteúdo que já é público. Se a IA falhar ou atingir o limite, o item aparece sem resumo e tenta de novo na rodada seguinte.
 
 Como criar a chave (uma vez só):
 

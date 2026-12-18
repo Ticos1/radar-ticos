@@ -16,7 +16,7 @@ def _rfc3339(d: datetime) -> str:
 
 
 def _chave(chave: str | None) -> str:
-    chave = chave or os.environ.get("YOUTUBE_API_KEY")
+    chave = (chave or os.environ.get("YOUTUBE_API_KEY") or "").strip()
     if not chave:
         raise RuntimeError("YOUTUBE_API_KEY ausente")
     return chave
@@ -36,7 +36,11 @@ def _checar(resp) -> None:
         r = e.response if e.response is not None else resp
         motivo = None
         try:
-            motivo = r.json()["error"]["errors"][0]["reason"]
+            erro = r.json()["error"]
+            motivo = erro.get("errors", [{}])[0].get("reason")
+            msg = (erro.get("message") or "")[:120]
+            if msg:
+                motivo = f"{motivo}: {msg}" if motivo else msg
         except Exception:
             pass
         raise YouTubeHTTPError(getattr(r, "status_code", 0) or 0, motivo) from None
