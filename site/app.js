@@ -1,12 +1,12 @@
 (function () {
   "use strict";
-  var ROTULOS = { youtube: "YouTube", reddit: "Reddit", itchio: "itch.io", tiktok: "TikTok", instagram: "Instagram" };
-  var LACUNAS = {
+  var ROTULOS = Object.assign(Object.create(null), { youtube: "YouTube", reddit: "Reddit", itchio: "itch.io", tiktok: "TikTok", instagram: "Instagram" });
+  var LACUNAS = Object.assign(Object.create(null), {
     ninguem: "🇧🇷 ninguém fez ainda",
     pouco: "pouca coisa no BR",
     tem: "já tem no BR"
-  };
-  var itens = [], status = null, marcas = {};
+  });
+  var itens = [], status = null, marcas = Object.create(null), visitaAnterior = 0;
   var filtro = { fonte: "todas", lacunas: false, ignorados: false, fiz: false, ordem: "quentes" };
 
   function $(id) { return document.getElementById(id); }
@@ -24,13 +24,46 @@
     } catch (e) { return null; }
   }
   function carregarMarcas() {
-    try { marcas = JSON.parse(localStorage.getItem("radar-marcas")) || {}; } catch (e) { marcas = {}; }
-    if (typeof marcas !== "object" || Array.isArray(marcas)) marcas = {};
+    var lido = null;
+    try { lido = JSON.parse(localStorage.getItem("radar-marcas")); } catch (e) { lido = null; }
+    marcas = Object.create(null);
+    if (lido && typeof lido === "object" && !Array.isArray(lido)) {
+      Object.keys(lido).forEach(function (k) { if (typeof lido[k] === "string") marcas[k] = lido[k]; });
+    }
+  }
+  function carregarVisita() {
+    try { visitaAnterior = Number(localStorage.getItem("radar-visita")) || 0; } catch (e) { visitaAnterior = 0; }
+  }
+  function salvarVisita() {
+    try { localStorage.setItem("radar-visita", String(Date.now())); } catch (e) { /* ignora */ }
+  }
+  function ehNovo(it) {
+    if (!visitaAnterior) return false;
+    var t = Date.parse(it.coletado_em);
+    return !isNaN(t) && t > visitaAnterior;
+  }
+  function compacto(n) {
+    if (typeof n !== "number" || !isFinite(n) || n < 0) return null;
+    function f(v, suf) { return (Math.round(v * 10) / 10).toString().replace(".", ",") + suf; }
+    if (n >= 1e6) return f(n / 1e6, " mi");
+    if (n >= 1e3) return f(n / 1e3, " mil");
+    return String(Math.round(n));
+  }
+  function metricas(it) {
+    var partes = [["views", "views"], ["curtidas", "curtidas"], ["comentarios", "coment."]].map(function (p) {
+      var v = compacto(it[p[0]]);
+      return v == null ? null : v + " " + p[1];
+    }).filter(Boolean);
+    return partes.join(" · ");
+  }
+  function idDe(it) {
+    if (typeof it.id === "string" && it.id) return it.id;
+    return typeof it.url === "string" && it.url ? it.url : null;
   }
   function salvarMarcas() {
     try { localStorage.setItem("radar-marcas", JSON.stringify(marcas)); } catch (e) { /* ignora */ }
   }
-  function rotulo(f) { return ROTULOS[f] || String(f); }
+  function rotulo(f) { return ROTULOS[f] || (f ? String(f) : "outra"); }
   function tempo(iso) {
     var t = Date.parse(iso);
     if (isNaN(t)) return "";
@@ -73,13 +106,23 @@
   }
 
   function copiar(texto, btn) {
-    var ok = function () { var o = btn.textContent; btn.textContent = "Copiado!"; setTimeout(function () { btn.textContent = o; }, 1500); };
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(texto).then(ok, function () { /* sem permissão */ });
-    } else {
-      var ta = el("textarea"); ta.value = texto; document.body.appendChild(ta); ta.select();
-      try { document.execCommand("copy"); ok(); } catch (e) { /* ignora */ }
+    var original = btn.textContent;
+    var aviso = function (msg) { btn.textContent = msg; setTimeout(function () { btn.textContent = original; }, 1500); };
+    var legado = function () {
+      var ta = el("textarea");
+      ta.value = texto;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed"; ta.style.opacity = "0"; ta.style.top = "0"; ta.style.left = "0";
+      document.body.appendChild(ta);
+      var feito = false;
+      try { ta.select(); ta.setSelectionRange(0, 1e6); feito = document.execCommand("copy") === true; } catch (e) { feito = false; }
       document.body.removeChild(ta);
+      aviso(feito ? "Copiado!" : "Não foi possível copiar");
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(texto).then(function () { aviso("Copiado!"); }, legado);
+    } else {
+      legado();
     }
   }
 
@@ -90,7 +133,8 @@
   }
 
   function card(it) {
-    var m = marcas[it.id];
+    var cid = idDe(it);
+    var m = cid ? marcas[cid] : undefined;
     var c = el("article", "card" + (m ? " m-" + m : ""));
     var img = urlSegura(it.miniatura);
     if (img) {
@@ -100,11 +144,14 @@
     }
     var b = el("div", "corpo");
     var meta = el("div", "meta");
+    if (ehNovo(it)) meta.appendChild(el("span", "tag novo", "NOVO"));
     meta.appendChild(el("span", "tag", rotulo(it.fonte)));
     if (LACUNAS[it.lacuna_br]) meta.appendChild(el("span", "tag lac-" + it.lacuna_br, LACUNAS[it.lacuna_br]));
     var quem = [it.autor, tempo(it.publicado_em)].filter(Boolean).join(" · ");
     if (quem) meta.appendChild(el("span", "", quem));
     b.appendChild(meta);
+    var mt = metricas(it);
+    if (mt) b.appendChild(el("div", "metricas", mt));
     var ia = it.ia && typeof it.ia === "object" ? it.ia : null;
     b.appendChild(el("h2", "titulo", (ia && ia.titulo_pt) || it.titulo || "(sem título)"));
     var p = Math.max(0, Math.min(100, Number(it.pontuacao) || 0));
@@ -131,12 +178,20 @@
       a.href = href; a.target = "_blank"; a.rel = "noopener noreferrer";
       ac.appendChild(a);
     }
-    [["fiz", "Fiz"], ["talvez", "Talvez"], ["ignorar", "Ignorar"]].forEach(function (par) {
-      var bt = el("button", "btn" + (m === par[0] ? " on" : ""), par[1]);
-      bt.type = "button";
-      bt.addEventListener("click", function () { marcar(it.id, par[0]); });
-      ac.appendChild(bt);
-    });
+    if (ia && typeof ia.palavras_pt === "string" && ia.palavras_pt.trim()) {
+      var tt = el("a", "btn link", "buscar no TikTok BR");
+      tt.href = "https://www.tiktok.com/search?q=" + encodeURIComponent(ia.palavras_pt.trim());
+      tt.target = "_blank"; tt.rel = "noopener noreferrer";
+      ac.appendChild(tt);
+    }
+    if (cid) {
+      [["fiz", "Fiz"], ["talvez", "Talvez"], ["ignorar", "Ignorar"]].forEach(function (par) {
+        var bt = el("button", "btn" + (m === par[0] ? " on" : ""), par[1]);
+        bt.type = "button";
+        bt.addEventListener("click", function () { marcar(cid, par[0]); });
+        ac.appendChild(bt);
+      });
+    }
     b.appendChild(ac);
     c.appendChild(b);
     return c;
@@ -148,7 +203,8 @@
     var vis = itens.filter(function (i) {
       if (filtro.fonte !== "todas" && i.fonte !== filtro.fonte) return false;
       if (filtro.lacunas && i.lacuna_br !== "ninguem") return false;
-      var m = marcas[i.id];
+      var cid = idDe(i);
+      var m = cid ? marcas[cid] : undefined;
       if (m === "ignorar" && !filtro.ignorados) return false;
       if (m === "fiz" && !filtro.fiz) return false;
       return true;
@@ -157,9 +213,13 @@
       if (filtro.ordem === "recentes") return (Date.parse(b.publicado_em) || 0) - (Date.parse(a.publicado_em) || 0);
       return (b.pontuacao || 0) - (a.pontuacao || 0);
     });
-    $("contagem").textContent = vis.length + (vis.length === 1 ? " item" : " itens");
+    var novos = vis.filter(ehNovo).length;
+    $("contagem").textContent = vis.length + (vis.length === 1 ? " item" : " itens") +
+      (novos ? " · " + novos + (novos === 1 ? " novo" : " novos") + " desde sua última visita" : "");
     if (!vis.length) { lista.appendChild(el("p", "vazio", "Nada por aqui com esses filtros.")); return; }
-    vis.forEach(function (i) { lista.appendChild(card(i)); });
+    vis.forEach(function (i) {
+      try { lista.appendChild(card(i)); } catch (e) { /* um item ruim não derruba a página */ }
+    });
   }
 
   function buscar(url) {
@@ -171,18 +231,28 @@
 
   function iniciar() {
     carregarMarcas();
+    carregarVisita();
+    window.addEventListener("pagehide", salvarVisita);
+    document.addEventListener("visibilitychange", function () { if (document.hidden) salvarVisita(); });
+    filtro.lacunas = $("f-lacunas").checked;
+    filtro.ignorados = $("f-ignorados").checked;
+    filtro.fiz = $("f-fiz").checked;
+    filtro.ordem = $("ordem").value || "quentes";
     $("f-lacunas").addEventListener("change", function (e) { filtro.lacunas = e.target.checked; desenharLista(); });
     $("f-ignorados").addEventListener("change", function (e) { filtro.ignorados = e.target.checked; desenharLista(); });
     $("f-fiz").addEventListener("change", function (e) { filtro.fiz = e.target.checked; desenharLista(); });
     $("ordem").addEventListener("change", function (e) { filtro.ordem = e.target.value; desenharLista(); });
     buscar("data/status.json").then(function (s) { status = s; }, function () { status = null; })
-      .then(desenharTopo);
+      .then(desenharTopo).catch(function () { /* topo é opcional */ });
     buscar("data/itens.json").then(function (d) {
-      itens = Array.isArray(d) ? d.filter(function (i) { return i && typeof i === "object"; }) : [];
+      itens = Array.isArray(d) ? d.filter(function (i) { return i && typeof i === "object"; }).map(function (i) {
+        if (!i.fonte || typeof i.fonte !== "string") i.fonte = "outra";
+        return i;
+      }) : [];
       desenharFontes();
       desenharLista();
-    }, function () {
-      $("contagem").textContent = "Não consegui carregar os dados.";
+    }).catch(function (e) {
+      $("contagem").textContent = "Não consegui carregar os dados: " + (e && e.message ? e.message : e);
     });
   }
   iniciar();

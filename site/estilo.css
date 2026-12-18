@@ -37,3 +37,5 @@ button.btn.on{background:var(--red);border-color:var(--red)}
 .acoes{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 a.btn.link{color:var(--yel)}
 .vazio{text-align:center;color:var(--mut);padding:30px 0}
+.tag.novo{background:#e3350d;color:#fff}
+.metricas{font-size:.78rem;color:var(--mut)}
