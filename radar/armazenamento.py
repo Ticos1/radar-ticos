@@ -1,6 +1,9 @@
 from __future__ import annotations
 
 import json
+import os
+import sys
+import tempfile
 from dataclasses import replace
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -15,7 +18,11 @@ def carregar(caminho: Path) -> list[Item]:
     caminho = Path(caminho)
     if not caminho.exists():
         return []
-    dados = json.loads(caminho.read_text(encoding="utf-8"))
+    try:
+        dados = json.loads(caminho.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as e:
+        print(f"aviso: {caminho} corrompido ({e}); começando vazio", file=sys.stderr)
+        return []
     return [Item.from_dict(d) for d in dados]
 
 
@@ -24,7 +31,15 @@ def salvar(caminho: Path, itens: list[Item]) -> None:
     caminho.parent.mkdir(parents=True, exist_ok=True)
     ordenados = sorted(itens, key=lambda i: i.pontuacao, reverse=True)
     texto = json.dumps([i.to_dict() for i in ordenados], indent=2, ensure_ascii=False)
-    caminho.write_text(texto + "\n", encoding="utf-8")
+    fd, tmp = tempfile.mkstemp(dir=caminho.parent, prefix=caminho.name + ".", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(texto + "\n")
+        os.replace(tmp, caminho)
+    except BaseException:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+        raise
 
 
 def mesclar(antigos: list[Item], novos: list[Item], agora: datetime) -> list[Item]:

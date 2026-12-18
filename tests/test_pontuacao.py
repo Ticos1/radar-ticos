@@ -47,3 +47,9 @@ def test_roundtrip_dict():
     assert d["publicado_em"].endswith("Z")
     assert Item.from_dict(d) == i
     assert len(i.id) == 12
+
+
+def test_empates_recebem_mesma_pontuacao():
+    itens = [Item("reddit", f"u{n}", "t", "a", agora - timedelta(hours=1)) for n in range(3)]
+    aplicar_pontuacao(itens, agora)
+    assert [i.pontuacao for i in itens] == [50.0, 50.0, 50.0]

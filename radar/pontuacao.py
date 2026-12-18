@@ -19,5 +19,13 @@ def aplicar_pontuacao(itens: list[Item], agora: datetime) -> None:
         por_fonte[i.fonte].append(i)
     for grupo in por_fonte.values():
         n = len(grupo)
-        for rank, i in enumerate(sorted(grupo, key=lambda x: x.velocidade)):
-            i.pontuacao = 100.0 if n == 1 else 100 * rank / (n - 1)
+        ordenado = sorted(grupo, key=lambda x: x.velocidade)
+        pos = 0
+        while pos < n:
+            fim = pos
+            while fim + 1 < n and ordenado[fim + 1].velocidade == ordenado[pos].velocidade:
+                fim += 1
+            rank_medio = (pos + fim) / 2
+            for i in ordenado[pos:fim + 1]:
+                i.pontuacao = 100.0 if n == 1 else 100 * rank_medio / (n - 1)
+            pos = fim + 1

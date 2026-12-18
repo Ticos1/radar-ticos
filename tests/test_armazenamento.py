@@ -52,3 +52,15 @@ def test_salvar_e_carregar(tmp_path):
     r = carregar(p)
     assert [i.url for i in r] == ["http://2", "http://1"]
     assert r[0] == itens[1]
+
+
+def test_carregar_arquivo_corrompido(tmp_path, capsys):
+    p = tmp_path / "itens.json"
+    p.write_text("{nao eh json", encoding="utf-8")
+    assert carregar(p) == []
+    assert "aviso" in capsys.readouterr().err
+
+
+def test_salvar_nao_deixa_temporarios(tmp_path):
+    salvar(tmp_path / "itens.json", [mk()])
+    assert [f.name for f in tmp_path.iterdir()] == ["itens.json"]
