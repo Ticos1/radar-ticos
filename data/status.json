@@ -1,10 +1,10 @@
 {
-  "atualizado_em": "2026-12-18T07:48:49Z",
+  "atualizado_em": "2026-12-18T07:55:28Z",
   "fontes": {
     "youtube": {
-      "ok": false,
-      "itens": 0,
-      "erro": "YouTube HTTP 400 (badRequest: API key not valid. Please pass a valid API key.)"
+      "ok": true,
+      "itens": 70,
+      "erro": null
     },
     "reddit": {
       "ok": false,
