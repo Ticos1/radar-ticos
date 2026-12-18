@@ -1,0 +1,128 @@
+from datetime import datetime, timedelta, timezone
+
+import pytest
+
+from radar import ia, lacuna
+from radar.modelo import Item
+
+AGORA = datetime(2026, 12, 18, 12, tzinfo=timezone.utc)
+JSON_OK = '{"titulo_pt":"a","resumo":"b","por_que":"c","gancho":"d","palavras_pt":"e"}'
+IA_OK = {"titulo_pt": "a", "resumo": "b", "por_que": "c", "gancho": "d", "palavras_pt": "e"}
+
+
+def mk(n, pont=1.0, ia_=None, lac=None):
+    return Item(fonte="reddit", url=f"https://x/{n}", titulo=f"t{n}", autor="au",
+                publicado_em=AGORA - timedelta(hours=5), pontuacao=pont, ia=ia_, lacuna_br=lac)
+
+
+def test_extrair_json_com_cerca():
+    assert ia.extrair_json("```json\n" + JSON_OK + "\n```")["gancho"] == "d"
+
+
+def test_extrair_json_puro_e_com_texto_em_volta():
+    assert ia.extrair_json(JSON_OK)["titulo_pt"] == "a"
+    assert ia.extrair_json("Aqui vai: " + JSON_OK + " fim")["resumo"] == "b"
+
+
+def test_extrair_json_invalido():
+    assert ia.extrair_json("nada") is None
+    assert ia.extrair_json("") is None
+    assert ia.extrair_json(None) is None
+
+
+def test_extrair_json_sem_chaves():
+    assert ia.extrair_json('{"x":1}') is None
+    assert ia.extrair_json("[1,2]") is None
+
+
+def test_enriquecer_pula_ja_feitos_e_para_no_erro():
+    feito, a, b = mk(1, 9, ia_={"x": 1}), mk(2, 5), mk(3, 1)
+    chamadas = []
+
+    def chamar(item):
+        chamadas.append(item.url)
+        if len(chamadas) == 2:
+            raise RuntimeError("429")
+        return JSON_OK
+
+    n = ia.enriquecer([feito, b, a], chamar=chamar, pausa=lambda s: None)
+    assert n == 1
+    assert chamadas == [a.url, b.url]  # maior pontuacao primeiro
+    assert a.ia == IA_OK and b.ia is None and feito.ia == {"x": 1}
+
+
+def test_enriquecer_json_invalido_deixa_none_e_segue():
+    a, b = mk(1, 5), mk(2, 1)
+    respostas = iter(["lixo", JSON_OK])
+    n = ia.enriquecer([a, b], chamar=lambda i: next(respostas), pausa=lambda s: None)
+    assert n == 1 and a.ia is None and b.ia == IA_OK
+
+
+def test_enriquecer_respeita_limite():
+    itens = [mk(i, i) for i in range(5)]
+    n = ia.enriquecer(itens, chamar=lambda i: JSON_OK, limite=2, pausa=lambda s: None)
+    assert n == 2
+
+
+def test_chamar_padrao_sem_token(monkeypatch):
+    monkeypatch.delenv("GITHUB_TOKEN", raising=False)
+    with pytest.raises(RuntimeError):
+        ia.chamar_github_models(mk(1))
+
+
+def test_chamar_padrao_requisicao(monkeypatch):
+    monkeypatch.setenv("GITHUB_TOKEN", "tok")
+    visto = {}
+
+    class R:
+        def raise_for_status(self): pass
+        def json(self): return {"choices": [{"message": {"content": JSON_OK}}]}
+
+    class H:
+        def post(self, url, headers=None, json=None, timeout=None):
+            visto.update(url=url, headers=headers, json=json, timeout=timeout)
+            return R()
+
+    assert ia.chamar_github_models(mk(1), http=H()) == JSON_OK
+    assert visto["url"] == "https://models.github.ai/inference/chat/completions"
+    assert visto["headers"]["Authorization"] == "Bearer tok"
+    assert visto["json"]["model"] == "openai/gpt-4o-mini"
+    assert visto["json"]["response_format"] == {"type": "json_object"}
+    assert visto["timeout"] == 30
+    usuario = visto["json"]["messages"][-1]["content"]
+    assert "t1" in usuario and "https://x/1" in usuario and "au" in usuario
+
+
+def test_classificar():
+    assert [lacuna.classificar(n) for n in (0, 1, 2, 3, 9)] == ["ninguem", "pouco", "pouco", "tem", "tem"]
+
+
+def test_verificar_respeita_limite_e_ignora_sem_ia():
+    com = [mk(i, 10 - i, ia_={"palavras_pt": f"p{i}"}) for i in range(4)]
+    sem = mk(9, 99)
+    ja = mk(8, 50, ia_={"palavras_pt": "z"}, lac="tem")
+    consultas = []
+
+    def contar(q, depois_de):
+        consultas.append((q, depois_de))
+        return 0
+
+    lacuna.verificar([sem, ja] + com, contar=contar, limite=2)
+    assert [c[0] for c in consultas] == ["p0", "p1"]
+    assert com[0].lacuna_br == "ninguem" and com[1].lacuna_br == "ninguem"
+    assert com[2].lacuna_br is None and sem.lacuna_br is None and ja.lacuna_br == "tem"
+    assert consultas[0][1] == com[0].publicado_em
+
+
+def test_verificar_para_no_erro():
+    itens = [mk(i, 10 - i, ia_={"palavras_pt": "p"}) for i in range(3)]
+    n = {"c": 0}
+
+    def contar(q, d):
+        n["c"] += 1
+        if n["c"] == 2:
+            raise RuntimeError("quota")
+        return 5
+
+    lacuna.verificar(itens, contar=contar)
+    assert [i.lacuna_br for i in itens] == ["tem", None, None]
