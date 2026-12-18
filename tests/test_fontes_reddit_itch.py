@@ -55,18 +55,28 @@ def test_itch_coletar():
 
 
 def test_reddit_fallback_rss():
-    http = FakeHttp(FakeResp(status=403), FakeResp(texto=(FIX / "reddit_top.rss").read_text()))
+    http = FakeHttp(FakeResp(status=403), FakeResp(status=403),
+                    FakeResp(texto=(FIX / "reddit_top.rss").read_text()))
     itens = reddit.coletar({"reddit": {"subreddits": ["pokemon"]}}, http=http)
     assert len(itens) == 1 and itens[0].fonte == "reddit"
     assert itens[0].curtidas is None and itens[0].comentarios is None
     assert itens[0].url.startswith("https://www.reddit.com/r/") and itens[0].publicado_em.tzinfo
-    assert http.chamadas[1]["url"] == "https://www.reddit.com/r/pokemon/top/.rss"
-    assert http.chamadas[1]["params"] == {"t": "day"} and http.chamadas[1]["timeout"] == 15
+    assert http.chamadas[2]["url"] == "https://www.reddit.com/r/pokemon/top/.rss"
+    assert http.chamadas[2]["params"] == {"t": "day"} and http.chamadas[2]["timeout"] == 15
+
+
+def test_reddit_fallback_old_reddit_json():
+    http = FakeHttp(FakeResp(status=403), json.loads((FIX / "reddit_top.json").read_text()))
+    itens = reddit.coletar({"reddit": {"subreddits": ["pokemon"]}}, http=http)
+    assert len(itens) == 2 and itens[0].curtidas == 1234
+    assert len(http.chamadas) == 2
+    assert http.chamadas[1]["url"] == "https://old.reddit.com/r/pokemon/top.json"
+    assert http.chamadas[1]["params"] == {"t": "day", "limit": 25}
 
 
 def test_reddit_falha_parcial():
     ruim = FakeResp(status=403)
-    http = FakeHttp(ruim, ruim, json.loads((FIX / "reddit_top.json").read_text()))
+    http = FakeHttp(ruim, ruim, ruim, json.loads((FIX / "reddit_top.json").read_text()))
     itens = reddit.coletar({"reddit": {"subreddits": ["a", "b"]}}, http=http)
     assert len(itens) == 2
 

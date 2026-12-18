@@ -46,9 +46,9 @@ def parse_rss(xml: str) -> list[Item]:
     return itens
 
 
-def _json(sub: str, http) -> list[Item]:
+def _json(sub: str, http, base: str = "https://www.reddit.com") -> list[Item]:
     resp = http.get(
-        f"https://www.reddit.com/r/{sub}/top.json",
+        f"{base}/r/{sub}/top.json",
         params={"t": "day", "limit": 25},
         headers={"User-Agent": USER_AGENT},
         timeout=TIMEOUT,
@@ -68,16 +68,29 @@ def _rss(sub: str, http) -> list[Item]:
     return parse_rss(resp.text)
 
 
+def _coletar_sub(sub: str, http) -> list[Item]:
+    # Ordem: JSON oficial, JSON do old.reddit (costuma bloquear menos), RSS (sem métricas).
+    tentativas = (
+        lambda: _json(sub, http),
+        lambda: _json(sub, http, "https://old.reddit.com"),
+        lambda: _rss(sub, http),
+    )
+    ultimo: Exception | None = None
+    for t in tentativas:
+        try:
+            return t()
+        except Exception as ex:
+            ultimo = ex
+    raise ultimo
+
+
 def coletar(cfg: dict, http=requests) -> list[Item]:
     itens: list[Item] = []
     erros: list[Exception] = []
     subs = cfg["reddit"]["subreddits"] or []
     for sub in subs:
         try:
-            try:
-                itens.extend(_json(sub, http))
-            except Exception:
-                itens.extend(_rss(sub, http))
+            itens.extend(_coletar_sub(sub, http))
         except Exception as ex:
             erros.append(ex)
     if erros and len(erros) == len(subs):

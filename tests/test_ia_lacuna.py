@@ -169,3 +169,25 @@ def test_verificar_para_sem_chave(monkeypatch):
     itens = [mk(i, 10 - i, ia_={"palavras_pt": "p"}) for i in range(2)]
     lacuna.verificar(itens)
     assert all(i.lacuna_br is None for i in itens)
+
+
+def test_enriquecer_conta_tentativas_e_pula_apos_3():
+    ruim, bom = mk(1, 9), mk(2, 1)
+    for _ in range(3):
+        ia.enriquecer([ruim], chamar=lambda i: "lixo", pausa=lambda s: None)
+    assert ruim.ia_tentativas == 3
+    chamadas = []
+
+    def chamar(item):
+        chamadas.append(item.url)
+        return JSON_OK
+
+    ia.enriquecer([ruim, bom], chamar=chamar, limite=1, pausa=lambda s: None)
+    assert chamadas == [bom.url] and ruim.ia is None
+
+
+def test_ia_tentativas_roundtrip():
+    i = mk(1)
+    i.ia_tentativas = 2
+    assert Item.from_dict(i.to_dict()).ia_tentativas == 2
+    assert Item.from_dict({k: v for k, v in i.to_dict().items() if k != "ia_tentativas"}).ia_tentativas == 0

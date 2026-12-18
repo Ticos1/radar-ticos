@@ -38,6 +38,7 @@ class Item:
     ia: dict | None = None
     lacuna_br: str | None = None
     coletado_em: datetime | None = None
+    ia_tentativas: int = 0
 
     @property
     def id(self) -> str:

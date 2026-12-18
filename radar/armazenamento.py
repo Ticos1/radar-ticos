@@ -58,5 +58,6 @@ def mesclar(antigos: list[Item], novos: list[Item], agora: datetime) -> list[Ite
                 ia=antigo.ia if antigo.ia is not None else novo.ia,
                 lacuna_br=antigo.lacuna_br if antigo.lacuna_br is not None else novo.lacuna_br,
                 coletado_em=antigo.coletado_em or novo.coletado_em or agora,
+                ia_tentativas=max(antigo.ia_tentativas, novo.ia_tentativas),
             )
     return list(resultado.values())

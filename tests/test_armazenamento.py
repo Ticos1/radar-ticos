@@ -72,3 +72,12 @@ def test_carregar_estrutura_errada(tmp_path):
     assert carregar(p) == []
     p.write_text('{"a": 1}')
     assert carregar(p) == []
+
+
+def test_mesclar_preserva_ia_tentativas():
+    from dataclasses import replace
+    agora = datetime(2026, 12, 18, 12, tzinfo=timezone.utc)
+    base = Item(fonte="reddit", url="https://x/1", titulo="t", autor="a", publicado_em=agora - timedelta(hours=2))
+    antigo = replace(base, ia_tentativas=3)
+    r = mesclar([antigo], [replace(base, views=5)], agora)
+    assert r[0].ia_tentativas == 3 and r[0].views == 5

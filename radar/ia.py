@@ -13,6 +13,7 @@ from radar.modelo import Item
 
 URL = "https://models.github.ai/inference/chat/completions"
 MODELO = "openai/gpt-4o-mini"
+MAX_TENTATIVAS = 3
 CHAVES = ("titulo_pt", "resumo", "por_que", "gancho", "palavras_pt")
 
 SISTEMA = (
@@ -73,7 +74,7 @@ def chamar_github_models(item: Item, http=requests) -> str:
 
 def enriquecer(itens: list[Item], chamar=None, limite: int = 40, pausa=time.sleep) -> int:
     chamar = chamar or chamar_github_models
-    pendentes = sorted((i for i in itens if i.ia is None), key=lambda i: i.pontuacao, reverse=True)[:limite]
+    pendentes = sorted((i for i in itens if i.ia is None and i.ia_tentativas < MAX_TENTATIVAS), key=lambda i: i.pontuacao, reverse=True)[:limite]
     feitos = 0
     for n, item in enumerate(pendentes):
         if n:
@@ -88,4 +89,6 @@ def enriquecer(itens: list[Item], chamar=None, limite: int = 40, pausa=time.slee
         if d is not None:
             item.ia = d
             feitos += 1
+        else:
+            item.ia_tentativas += 1
     return feitos
